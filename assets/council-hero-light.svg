@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-labelledby="title desc">
+  <title id="title">COUNCIL — Cross-Family Counsel for AI Coding Agents</title>
+  <desc id="desc">Wordmark COUNCIL with tagline "Different model families. No votes. One host decides." paired with a precision architectural dial showing Claude, Codex, and Gemini coverage arcs with distinct blind spots and one host seated in the chair.</desc>
+  <defs>
+    <linearGradient id="plateGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f6f8fa"/>
+    </linearGradient>
+    <radialGradient id="chamberGlow" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#f2f5f9" stop-opacity="0.96"/>
+    </radialGradient>
+  </defs>
+  <style>
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .flow-glint {
+      stroke-dasharray: 12 48;
+      stroke-dashoffset: 0;
+      animation: counselFlow 3.4s linear infinite;
+    }
+    .chair-pulse {
+      opacity: 0.36;
+      animation: chairBreath 4.2s ease-in-out infinite;
+    }
+    @keyframes counselFlow {
+      from { stroke-dashoffset: 60; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes chairBreath {
+      0%, 100% { opacity: 0.28; }
+      50% { opacity: 0.64; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow-glint { animation: none; opacity: 0; }
+      .chair-pulse { animation: none; }
+    }
+  </style>
+
+  <!-- GitHub canvas backdrop -->
+  <rect width="1280" height="420" fill="#ffffff"/>
+
+  <!-- Precision architectural plate -->
+  <rect x="14" y="14" width="1252" height="392" rx="10" fill="url(#plateGrad)" stroke="#d0d7de" stroke-width="1.2"/>
+
+  <!-- Subtle architectural vertical spine separating editorial and instrument zones -->
+  <line x1="646" y1="36" x2="646" y2="384" stroke="#e2e8f0" stroke-width="1"/>
+  <line x1="641" y1="224.0" x2="651" y2="224.0" stroke="#6e7781" stroke-width="1.2"/>
+
+  <!-- Corner registration ticks -->
+  <path d="M 24 36 L 24 24 L 36 24 M 1244 24 L 1256 24 L 1256 36 M 24 384 L 24 396 L 36 396 M 1244 396 L 1256 396 L 1256 384" fill="none" stroke="#6e7781" stroke-width="1.3" stroke-linecap="square"/>
+
+  <!-- LEFT ZONE: Editorial Identity -->
+  <g id="editorial">
+    <!-- Top eyebrow: three calibrated spectrum bars + repo label -->
+    <rect x="68" y="84" width="14" height="4" rx="1" fill="#d97757"/>
+    <rect x="86" y="84" width="14" height="4" rx="1" fill="#10a37f"/>
+    <rect x="104" y="84" width="14" height="4" rx="1" fill="#4c8df6"/>
+    <text x="132" y="91" class="mono" font-size="15" font-weight="600" letter-spacing="2.1" fill="#57606a">CLAUDEX-LOOP  /  AGENT SKILL</text>
+
+    <!-- Bespoke geometric vector wordmark: COUNCIL -->
+    <g id="wordmark">
+      <path d="M 132.21 157.52 A 32.64 33.60 0 0 0 68.00 166.06 L 68.00 182.58 A 32.64 33.60 0 0 0 132.21 191.12 L 119.05 191.12 A 19.97 22.08 0 0 1 80.67 182.58 L 80.67 166.06 A 19.97 22.08 0 0 1 119.05 157.52 Z" fill="#0d1117" fill-rule="evenodd"/>
+      <path d="M 145.76 166.06 A 34.56 33.60 0 0 1 214.88 166.06 L 214.88 182.58 A 34.56 33.60 0 0 1 145.76 182.58 Z M 158.43 166.06 L 158.43 182.58 A 21.89 22.08 0 0 0 202.21 182.58 L 202.21 166.06 A 21.89 22.08 0 0 0 158.43 166.06 Z" fill="#0d1117" fill-rule="evenodd"/>
+      <path d="M 229.28 134.00 L 241.95 134.00 L 241.95 182.58 A 19.97 22.08 0 0 0 281.89 182.58 L 281.89 134.00 L 294.56 134.00 L 294.56 182.58 A 32.64 33.60 0 0 1 229.28 182.58 Z" fill="#0d1117" fill-rule="evenodd"/>
+      <path d="M 310.40 134.00 L 324.61 134.00 L 363.01 194.96 L 363.01 134.00 L 375.68 134.00 L 375.68 214.64 L 361.47 214.64 L 323.07 153.68 L 323.07 214.64 L 310.40 214.64 Z" fill="#0d1117" fill-rule="evenodd"/>
+      <path d="M 453.81 157.52 A 32.64 33.60 0 0 0 389.60 166.06 L 389.60 182.58 A 32.64 33.60 0 0 0 453.81 191.12 L 440.65 191.12 A 19.97 22.08 0 0 1 402.27 182.58 L 402.27 166.06 A 19.97 22.08 0 0 1 440.65 157.52 Z" fill="#0d1117" fill-rule="evenodd"/>
+      <path d="M 466.88 134.00 L 479.94 134.00 L 479.94 214.64 L 466.88 214.64 Z" fill="#0d1117" fill-rule="evenodd"/>
+      <path d="M 495.78 134.00 L 508.45 134.00 L 508.45 203.12 L 547.62 203.12 L 547.62 214.64 L 495.78 214.64 Z" fill="#0d1117" fill-rule="evenodd"/>
+    </g>
+
+    <!-- Tagline (8 words) -->
+    <text x="68" y="266" class="sans" font-size="22.5" font-weight="500" letter-spacing="-0.2" fill="#24292f">Different model families. No votes. One host decides.</text>
+
+    <!-- Architectural datum rule aligned with tagline -->
+    <line x1="68" y1="302" x2="598" y2="302" stroke="#d0d7de" stroke-width="1.2"/>
+    <rect x="68" y="300.5" width="44" height="3" fill="#d97757"/>
+
+    <!-- Core invariant strip -->
+    <text x="68" y="338" class="mono" font-size="15" font-weight="600" letter-spacing="1.4" fill="#57606a">NO SHARED BLIND SPOTS<tspan fill="#6e7781" letter-spacing="0">   &#xB7;   </tspan>BUILDER NEVER GRADES</text>
+  </g>
+
+  <!-- RIGHT ZONE: Sovereign Council Dial ("Three different minds, one in the chair") -->
+  <g id="council-instrument">
+    <!-- Subtle instrument crosshairs -->
+    <line x1="782" y1="224.0" x2="1134" y2="224.0" stroke="#e2e8f0" stroke-width="1"/>
+    <line x1="958.0" y1="68" x2="958.0" y2="394" stroke="#e2e8f0" stroke-width="1"/>
+
+    <!-- Calibrated azimuth scale ticks -->
+    <g id="azimuth-ticks">
+      <line x1="985.6" y1="67.4" x2="986.3" y2="63.5" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="999.2" y1="70.4" x2="1000.2" y2="66.6" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1012.4" y1="74.6" x2="1013.7" y2="70.8" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1025.2" y1="79.9" x2="1026.9" y2="76.3" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1036.0" y1="88.9" x2="1040.5" y2="81.1" stroke="#b8c2ce" stroke-width="1.25" opacity="0.72"/><line x1="1049.2" y1="93.8" x2="1051.5" y2="90.5" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1060.2" y1="102.2" x2="1062.8" y2="99.1" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1070.4" y1="111.6" x2="1073.3" y2="108.7" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1079.8" y1="121.8" x2="1082.9" y2="119.2" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1088.2" y1="132.8" x2="1091.5" y2="130.5" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1093.1" y1="146.0" x2="1100.9" y2="141.5" stroke="#b8c2ce" stroke-width="1.25" opacity="0.72"/><line x1="1102.1" y1="156.8" x2="1105.7" y2="155.1" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1107.4" y1="169.6" x2="1111.2" y2="168.3" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1111.6" y1="182.8" x2="1115.4" y2="181.8" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1114.6" y1="196.4" x2="1118.5" y2="195.7" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1116.4" y1="210.1" x2="1120.4" y2="209.8" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1114.0" y1="224.0" x2="1123.0" y2="224.0" stroke="#b8c2ce" stroke-width="1.25" opacity="0.72"/><line x1="1116.4" y1="237.9" x2="1120.4" y2="238.2" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1114.6" y1="251.6" x2="1118.5" y2="252.3" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1111.6" y1="265.2" x2="1115.4" y2="266.2" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1107.4" y1="278.4" x2="1111.2" y2="279.7" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1102.1" y1="291.2" x2="1105.7" y2="292.9" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1093.1" y1="302.0" x2="1100.9" y2="306.5" stroke="#b8c2ce" stroke-width="1.25" opacity="0.72"/><line x1="1088.2" y1="315.2" x2="1091.5" y2="317.5" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1079.8" y1="326.2" x2="1082.9" y2="328.8" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1070.4" y1="336.4" x2="1073.3" y2="339.3" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1060.2" y1="345.8" x2="1062.8" y2="348.9" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1049.2" y1="354.2" x2="1051.5" y2="357.5" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1036.0" y1="359.1" x2="1040.5" y2="366.9" stroke="#b8c2ce" stroke-width="1.25" opacity="0.72"/><line x1="1025.2" y1="368.1" x2="1026.9" y2="371.7" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="1012.4" y1="373.4" x2="1013.7" y2="377.2" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="999.2" y1="377.6" x2="1000.2" y2="381.4" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="985.6" y1="380.6" x2="986.3" y2="384.5" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="971.9" y1="382.4" x2="972.2" y2="386.4" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="958.0" y1="380.0" x2="958.0" y2="389.0" stroke="#b8c2ce" stroke-width="1.25" opacity="0.72"/><line x1="944.1" y1="382.4" x2="943.8" y2="386.4" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="930.4" y1="380.6" x2="929.7" y2="384.5" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="916.8" y1="377.6" x2="915.8" y2="381.4" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="903.6" y1="373.4" x2="902.3" y2="377.2" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="890.8" y1="368.1" x2="889.1" y2="371.7" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="880.0" y1="359.1" x2="875.5" y2="366.9" stroke="#b8c2ce" stroke-width="1.25" opacity="0.72"/><line x1="866.8" y1="354.2" x2="864.5" y2="357.5" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="855.8" y1="345.8" x2="853.2" y2="348.9" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="845.6" y1="336.4" x2="842.7" y2="339.3" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="836.2" y1="326.2" x2="833.1" y2="328.8" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="827.8" y1="315.2" x2="824.5" y2="317.5" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="822.9" y1="302.0" x2="815.1" y2="306.5" stroke="#b8c2ce" stroke-width="1.25" opacity="0.72"/><line x1="813.9" y1="291.2" x2="810.3" y2="292.9" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="808.6" y1="278.4" x2="804.8" y2="279.7" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="804.4" y1="265.2" x2="800.6" y2="266.2" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="801.4" y1="251.6" x2="797.5" y2="252.3" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="799.6" y1="237.9" x2="795.6" y2="238.2" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="802.0" y1="224.0" x2="793.0" y2="224.0" stroke="#b8c2ce" stroke-width="1.25" opacity="0.72"/><line x1="799.6" y1="210.1" x2="795.6" y2="209.8" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="801.4" y1="196.4" x2="797.5" y2="195.7" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="804.4" y1="182.8" x2="800.6" y2="181.8" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="808.6" y1="169.6" x2="804.8" y2="168.3" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="813.9" y1="156.8" x2="810.3" y2="155.1" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="822.9" y1="146.0" x2="815.1" y2="141.5" stroke="#b8c2ce" stroke-width="1.25" opacity="0.72"/><line x1="827.8" y1="132.8" x2="824.5" y2="130.5" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="836.2" y1="121.8" x2="833.1" y2="119.2" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="845.6" y1="111.6" x2="842.7" y2="108.7" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="855.8" y1="102.2" x2="853.2" y2="99.1" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="866.8" y1="93.8" x2="864.5" y2="90.5" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="880.0" y1="88.9" x2="875.5" y2="81.1" stroke="#b8c2ce" stroke-width="1.25" opacity="0.72"/><line x1="890.8" y1="79.9" x2="889.1" y2="76.3" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="903.6" y1="74.6" x2="902.3" y2="70.8" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="916.8" y1="70.4" x2="915.8" y2="66.6" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/><line x1="930.4" y1="67.4" x2="929.7" y2="63.5" stroke="#b8c2ce" stroke-width="0.8" opacity="0.42"/>
+    </g>
+
+    <!-- Recessed circular Council Chamber -->
+    <circle cx="958.0" cy="224.0" r="102" fill="url(#chamberGlow)" stroke="#d0d7de" stroke-width="1.2"/>
+
+    <!-- Concentric blind-spot coverage rings (3 families, phased 120 deg apart) -->
+    <g id="coverage-arcs">
+      <circle cx="958.0" cy="224.0" r="146.0" fill="none" stroke="rgba(217,119,87,0.36)" stroke-width="1.2" stroke-dasharray="3 5"/><path d="M 832.85 299.20 A 146.00 146.00 0 1 1 1083.15 299.20" fill="none" stroke="#d97757" stroke-width="3.2" stroke-linecap="butt"/><line x1="836.3" y1="297.1" x2="829.4" y2="301.3" stroke="#d97757" stroke-width="1.6"/><line x1="1079.7" y1="297.1" x2="1086.6" y2="301.3" stroke="#d97757" stroke-width="1.6"/><circle cx="958.0" cy="224.0" r="131.0" fill="none" stroke="rgba(16,163,127,0.36)" stroke-width="1.2" stroke-dasharray="3 5"/><path d="M 1072.58 287.51 A 131.00 131.00 0 1 1 960.29 93.02" fill="none" stroke="#10a37f" stroke-width="3.2" stroke-linecap="butt"/><line x1="1069.1" y1="285.6" x2="1076.1" y2="289.4" stroke="#10a37f" stroke-width="1.6"/><line x1="960.2" y1="97.0" x2="960.4" y2="89.0" stroke="#10a37f" stroke-width="1.6"/><circle cx="958.0" cy="224.0" r="116.0" fill="none" stroke="rgba(76,141,246,0.36)" stroke-width="1.2" stroke-dasharray="3 5"/><path d="M 955.98 108.02 A 116.00 116.00 0 1 1 856.54 280.24" fill="none" stroke="#4c8df6" stroke-width="3.2" stroke-linecap="butt"/><line x1="956.0" y1="112.0" x2="955.9" y2="104.0" stroke="#4c8df6" stroke-width="1.6"/><line x1="860.0" y1="278.3" x2="853.0" y2="282.2" stroke="#4c8df6" stroke-width="1.6"/>
+    </g>
+
+    <!-- Subtle inner geometric reticle -->
+    <circle cx="958.0" cy="224.0" r="72" fill="none" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="2 4"/>
+    <line x1="951.0" y1="224.0" x2="965.0" y2="224.0" stroke="#6e7781" stroke-width="1.1"/>
+    <line x1="958.0" y1="217.0" x2="958.0" y2="231.0" stroke="#6e7781" stroke-width="1.1"/>
+
+    <!-- Blind divider between the two guest counsel stations (no cross-talk / no vote) -->
+    <line x1="958.0" y1="244" x2="958.0" y2="292" stroke="#b8c2ce" stroke-width="1.4" stroke-dasharray="4 4"/>
+    <line x1="953.0" y1="263" x2="963.0" y2="273" stroke="#57606a" stroke-width="1.3"/>
+    <line x1="963.0" y1="263" x2="953.0" y2="273" stroke="#57606a" stroke-width="1.3"/>
+
+    <!-- Unidirectional Counsel Vectors -> Chair (crisp solid rails + subtle traveling glint) -->
+    <line x1="904.4" y1="250.9" x2="939.8" y2="192.9" stroke="#10a37f" stroke-width="1.9" opacity="0.78"/>
+    <line x1="1011.6" y1="250.9" x2="976.2" y2="192.9" stroke="#4c8df6" stroke-width="1.9" opacity="0.78"/>
+    <line x1="904.4" y1="250.9" x2="939.8" y2="192.9" class="flow-glint" stroke="#087559" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="1011.6" y1="250.9" x2="976.2" y2="192.9" class="flow-glint" stroke="#2463d1" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M 939.47 201.48 L 939.78 192.89 L 932.29 197.10" fill="none" stroke="#10a37f" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter"/>
+    <path d="M 983.71 197.10 L 976.22 192.89 L 976.53 201.48" fill="none" stroke="#4c8df6" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter"/>
+
+    <!-- SOVEREIGN CHAIR (12 o'clock head seat) -->
+    <g id="chair-station">
+      <circle cx="958.0" cy="163.0" r="26" fill="rgba(217,119,87,0.13)" class="chair-pulse"/>
+      <path d="M 925.0 178.0 L 925.0 158.0 A 33 33 0 0 1 991.0 158.0 L 991.0 178.0" fill="none" stroke="#6e7781" stroke-width="1.2"/>
+      <path d="M 931.0 176.0 L 931.0 158.0 A 27 27 0 0 1 985.0 158.0 L 985.0 176.0" fill="#ffffff" stroke="#0d1117" stroke-width="2.5" stroke-linecap="square"/>
+      <path d="M 942.0 134.0 A 29 29 0 0 1 974.0 134.0" fill="none" stroke="#d97757" stroke-width="2.4" stroke-linecap="butt"/>
+      <line x1="925.0" y1="176.0" x2="934.0" y2="176.0" stroke="#0d1117" stroke-width="2.5"/>
+      <line x1="982.0" y1="176.0" x2="991.0" y2="176.0" stroke="#0d1117" stroke-width="2.5"/>
+      <line x1="958.0" y1="128.0" x2="958.0" y2="122" stroke="#d97757" stroke-width="1.4" opacity="0.72"/>
+      <circle cx="958.0" cy="163.0" r="14.5" fill="rgba(217,119,87,0.13)" stroke="#d97757" stroke-width="2.4"/>
+      <circle cx="958.0" cy="163.0" r="6.5" fill="#d97757"/>
+      <circle cx="958.0" cy="163.0" r="2.2" fill="#0d1117"/>
+    </g>
+
+    <!-- COUNSEL STATION 1 (8 o'clock: Codex) -->
+    <g id="codex-station">
+      <circle cx="894.0" cy="268.0" r="15.5" fill="#f2f5f9" stroke="#10a37f" stroke-width="2.2"/>
+      <circle cx="894.0" cy="268.0" r="6" fill="#10a37f"/>
+    </g>
+
+    <!-- COUNSEL STATION 2 (4 o'clock: Gemini) -->
+    <g id="gemini-station">
+      <circle cx="1022.0" cy="268.0" r="15.5" fill="#f2f5f9" stroke="#4c8df6" stroke-width="2.2"/>
+      <circle cx="1022.0" cy="268.0" r="6" fill="#4c8df6"/>
+    </g>
+
+    <!-- EXTERNAL TECHNICAL CALLOUTS (snapped cleanly to each family's solid coverage arc) -->
+    <g id="callout-chair">
+      <line x1="958.0" y1="68" x2="958.0" y2="78.0" stroke="#d97757" stroke-width="1.8"/>
+      <circle cx="958.0" cy="78.0" r="4.2" fill="#d97757" stroke="#ffffff" stroke-width="1.5"/>
+      <rect x="822" y="34" width="272" height="34" rx="5" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+      <rect x="822" y="34" width="4" height="34" rx="2" fill="#d97757"/>
+      <circle cx="842" cy="51" r="5" fill="#d97757"/>
+      <text x="856" y="56.5" class="mono" font-size="16" font-weight="700" letter-spacing="1.1" fill="#0d1117">CLAUDE</text>
+      <line x1="934" y1="42" x2="934" y2="60" stroke="#d0d7de" stroke-width="1.2"/>
+      <text x="948" y="56.5" class="mono" font-size="15" font-weight="700" letter-spacing="1.2" fill="#b85636">IN THE CHAIR</text>
+    </g>
+
+    <g id="callout-codex">
+      <polyline points="862.2,313.3 836.6,337.2 780,337.2" fill="none" stroke="#10a37f" stroke-width="1.6"/>
+      <circle cx="862.2" cy="313.3" r="4.2" fill="#10a37f" stroke="#f6f8fa" stroke-width="1.5"/>
+      <rect x="670" y="312.2" width="110" height="50" rx="5" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+      <rect x="670" y="312.2" width="4" height="50" rx="2" fill="#10a37f"/>
+      <text x="686" y="334.2" class="mono" font-size="16" font-weight="700" letter-spacing="1.0" fill="#0d1117">CODEX</text>
+      <text x="686" y="353.2" class="mono" font-size="14" font-weight="600" letter-spacing="1.1" fill="#3d4650">COUNSEL</text>
+    </g>
+
+    <g id="callout-gemini">
+      <!-- Subtle plate bridge where Gemini leader crosses Codex arc for crisp Swiss drafting clarity -->
+      <line x1="1050.2" y1="309.9" x2="1057.5" y2="316.8" stroke="#f6f8fa" stroke-width="5.2"/>
+      <polyline points="1042.8,303.1 1079.4,337.2 1134,337.2" fill="none" stroke="#4c8df6" stroke-width="1.6"/>
+      <circle cx="1042.8" cy="303.1" r="4.2" fill="#4c8df6" stroke="#f6f8fa" stroke-width="1.5"/>
+      <rect x="1134" y="312.2" width="110" height="50" rx="5" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+      <rect x="1240" y="312.2" width="4" height="50" rx="2" fill="#4c8df6"/>
+      <text x="1148" y="334.2" class="mono" font-size="16" font-weight="700" letter-spacing="1.0" fill="#0d1117">GEMINI</text>
+      <text x="1148" y="353.2" class="mono" font-size="14" font-weight="600" letter-spacing="1.1" fill="#3d4650">COUNSEL</text>
+    </g>
+  </g>
+</svg>

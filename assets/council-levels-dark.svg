@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-labelledby="title desc">
+  <title id="title">COUNCIL — Four Levels of Cross-Family Counsel</title>
+  <desc id="desc">Four progressive levels: 01 Ask (one round, blind), 02 Back and forth (rounds to a hard cap), 03 Hand-off (guest builds in its own folder, host inspects), and 04 Loop (plan, review, build, cold check).</desc>
+  <defs>
+    <linearGradient id="levelsPlate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#121822"/>
+      <stop offset="100%" stop-color="#0d1117"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .pulse-glint {
+      stroke-dasharray: 10 50;
+      stroke-dashoffset: 0;
+      animation: stepFlow 3.0s linear infinite;
+    }
+    @keyframes stepFlow {
+      from { stroke-dashoffset: 60; }
+      to { stroke-dashoffset: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-glint { animation: none; opacity: 0; }
+    }
+  </style>
+
+  <!-- GitHub canvas backdrop -->
+  <rect width="1280" height="360" fill="#0d1117"/>
+
+  <!-- Outer architectural plate -->
+  <rect x="14" y="12" width="1252" height="336" rx="10" fill="url(#levelsPlate)" stroke="#242d3c" stroke-width="1.2"/>
+
+  <!-- Top header bar: Title + Family Role Key (aligned cleanly to outer bay edges 28..1252) -->
+  <text x="28" y="45" class="mono" font-size="15" font-weight="700" letter-spacing="1.9" fill="#f0f6fc">FOUR LEVELS</text>
+  <line x1="176" y1="31" x2="176" y2="49" stroke="#242d3c" stroke-width="1.2"/>
+  <text x="192" y="45" class="mono" font-size="14.5" font-weight="500" letter-spacing="1.0" fill="#8b949e">SAME HOST IN THE CHAIR  &#xB7;  ESCALATING DEPTH</text>
+
+  <!-- Role / Family legend flush with right edge of Bay 04 (x = 1252) -->
+  <circle cx="956" cy="40" r="5" fill="#d97757"/>
+  <text x="968" y="45" class="mono" font-size="14.5" font-weight="600" letter-spacing="0.8" fill="#d0d7de">HOST</text>
+  <circle cx="1044" cy="40" r="5" fill="#10a37f"/>
+  <text x="1056" y="45" class="mono" font-size="14.5" font-weight="600" letter-spacing="0.8" fill="#d0d7de">GUEST</text>
+  <circle cx="1144" cy="40" r="5" fill="#4c8df6"/>
+  <text x="1156" y="45" class="mono" font-size="14.5" font-weight="600" letter-spacing="0.8" fill="#d0d7de">COLD CHECK</text>
+
+  <!-- 4 Escalation Bays -->
+
+  <!-- BAY 01: Ask -->
+  <g id="level-01">
+    <rect x="28" y="66" width="294" height="274" rx="7" fill="#131a25" stroke="#242d3c" stroke-width="1.2"/>
+    <!-- Index + progression meter -->
+    <text x="44" y="93" class="mono" font-size="14.5" font-weight="700" letter-spacing="1.4" fill="#8b949e">LEVEL 01</text>
+    <rect x="266" y="84" width="7" height="7" rx="1" fill="#f0f6fc"/><rect x="277" y="84" width="7" height="7" rx="1" fill="#222b3a"/><rect x="288" y="84" width="7" height="7" rx="1" fill="#222b3a"/><rect x="299" y="84" width="7" height="7" rx="1" fill="#222b3a"/>
+    <!-- Level Title -->
+    <text x="44" y="125" class="sans" font-size="22" font-weight="700" letter-spacing="-0.3" fill="#f0f6fc">Ask</text>
+    <!-- Recessed schematic well -->
+    <rect x="42" y="142" width="266" height="122" rx="5" fill="#0a0e14" stroke="#1b2330" stroke-width="1"/>
+
+      <!-- Architectural blind screen down center -->
+      <rect x="171.5" y="156" width="7" height="74" rx="1.5" fill="#1b2330" stroke="#58667c" stroke-width="1.1" stroke-dasharray="3 3"/>
+
+      <!-- Single round trip (prompt out dashed, 1 solid blind answer back) -->
+      <line x1="108.0" y1="179.0" x2="244.0" y2="179.0" stroke="#d97757" stroke-width="1.9" stroke-dasharray="4 4"/><path d="M 239.5 174.8 L 246.0 179.0 L 239.5 183.2" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="square"/>
+      <line x1="246.0" y1="209.0" x2="110.0" y2="209.0" stroke="#10a37f" stroke-width="1.9" opacity="0.88"/><line x1="246.0" y1="209.0" x2="110.0" y2="209.0" stroke="#4be0ba" stroke-width="2.3" stroke-linecap="round" class="pulse-glint"/><path d="M 114.5 204.8 L 108.0 209.0 L 114.5 213.2" fill="none" stroke="#10a37f" stroke-width="2" stroke-linecap="square"/>
+
+      <!-- Crisp 1x badge cleanly between the two rails -->
+      <rect x="159" y="184.5" width="32" height="19" rx="3.5" fill="#0a0e14" stroke="#242d3c" stroke-width="1.1"/>
+      <text x="175" y="198.5" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" fill="#f0f6fc">1x</text>
+
+      <!-- Host & Guest nodes + unified baseline labels -->
+      <path d="M 69.0 199.5 L 69.0 190.5 A 17.0 17.0 0 0 1 103.0 190.5 L 103.0 199.5" fill="none" stroke="#f0f6fc" stroke-width="2" stroke-linecap="square"/><circle cx="86.0" cy="194.0" r="11.5" fill="rgba(217,119,87,0.16)" stroke="#d97757" stroke-width="2.2"/><circle cx="86.0" cy="194.0" r="4.8" fill="#d97757"/>
+      <circle cx="264.0" cy="194.0" r="11.5" fill="rgba(16,163,127,0.16)" stroke="#10a37f" stroke-width="2.2"/><circle cx="264.0" cy="194.0" r="4.8" fill="#10a37f"/>
+      <text x="86" y="251" text-anchor="middle" class="mono" font-size="14" font-weight="700" letter-spacing="0.7" fill="#f0f6fc">HOST</text>
+      <text x="175" y="251" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" letter-spacing="1.0" fill="#a3adb8">BLIND</text>
+      <text x="264" y="251" text-anchor="middle" class="mono" font-size="14" font-weight="700" letter-spacing="0.7" fill="#f0f6fc">GUEST</text>
+    <!-- Readable 2-line description -->
+    <text x="44" y="291" class="sans" font-size="15.5" font-weight="600" fill="#d0d7de">One round, blind.</text>
+    <text x="44" y="315" class="sans" font-size="15" font-weight="400" fill="#8b949e">Second opinion with zero bias.</text>
+  </g>
+  <!-- BAY 02: Back and forth -->
+  <g id="level-02">
+    <rect x="338" y="66" width="294" height="274" rx="7" fill="#131a25" stroke="#242d3c" stroke-width="1.2"/>
+    <!-- Index + progression meter -->
+    <text x="354" y="93" class="mono" font-size="14.5" font-weight="700" letter-spacing="1.4" fill="#8b949e">LEVEL 02</text>
+    <rect x="576" y="84" width="7" height="7" rx="1" fill="#f0f6fc"/><rect x="587" y="84" width="7" height="7" rx="1" fill="#f0f6fc"/><rect x="598" y="84" width="7" height="7" rx="1" fill="#222b3a"/><rect x="609" y="84" width="7" height="7" rx="1" fill="#222b3a"/>
+    <!-- Level Title -->
+    <text x="354" y="125" class="sans" font-size="22" font-weight="700" letter-spacing="-0.3" fill="#f0f6fc">Back and forth</text>
+    <!-- Recessed schematic well -->
+    <rect x="352" y="142" width="266" height="122" rx="5" fill="#0a0e14" stroke="#1b2330" stroke-width="1"/>
+
+      <!-- Host & Guest timeline rails -->
+      <line x1="394" y1="184" x2="394" y2="234" stroke="rgba(217,119,87,0.34)" stroke-width="1.8"/>
+      <line x1="542" y1="184" x2="542" y2="234" stroke="rgba(16,163,127,0.34)" stroke-width="1.8"/>
+
+      <!-- Nodes at top of rails -->
+      <path d="M 380.0 178.5 L 380.0 169.5 A 14.0 14.0 0 0 1 408.0 169.5 L 408.0 178.5" fill="none" stroke="#f0f6fc" stroke-width="2" stroke-linecap="square"/><circle cx="394.0" cy="173.0" r="8.5" fill="rgba(217,119,87,0.16)" stroke="#d97757" stroke-width="2.2"/><circle cx="394.0" cy="173.0" r="4.8" fill="#d97757"/>
+      <circle cx="542.0" cy="173.0" r="8.5" fill="rgba(16,163,127,0.16)" stroke="#10a37f" stroke-width="2.2"/><circle cx="542.0" cy="173.0" r="4.8" fill="#10a37f"/>
+
+      <!-- 3 bounded alternating rounds (all crisp solid rails) -->
+      <line x1="402.0" y1="193.0" x2="532.0" y2="193.0" stroke="#d97757" stroke-width="1.9" opacity="0.88"/><path d="M 527.5 188.8 L 534.0 193.0 L 527.5 197.2" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="square"/>
+      <line x1="534.0" y1="210.0" x2="404.0" y2="210.0" stroke="#10a37f" stroke-width="1.9" opacity="0.88"/><path d="M 408.5 205.8 L 402.0 210.0 L 408.5 214.2" fill="none" stroke="#10a37f" stroke-width="2" stroke-linecap="square"/>
+      <line x1="402.0" y1="227.0" x2="532.0" y2="227.0" stroke="#d97757" stroke-width="1.9" opacity="0.88"/><line x1="402.0" y1="227.0" x2="532.0" y2="227.0" stroke="#f3a388" stroke-width="2.3" stroke-linecap="round" class="pulse-glint"/><path d="M 527.5 222.8 L 534.0 227.0 L 527.5 231.2" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="square"/>
+
+      <!-- Hard CAP stop wall (machined I-bar) -->
+      <line x1="548" y1="227" x2="582" y2="227" stroke="#58667c" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <line x1="586" y1="162" x2="586" y2="234" stroke="#f0f6fc" stroke-width="2.6"/>
+      <line x1="582" y1="162" x2="590" y2="162" stroke="#f0f6fc" stroke-width="2"/>
+      <line x1="582" y1="234" x2="590" y2="234" stroke="#f0f6fc" stroke-width="2"/>
+      <line x1="592" y1="164" x2="592" y2="232" stroke="#3a4557" stroke-width="1.2" stroke-dasharray="4 4"/>
+
+      <!-- Unified baseline labels -->
+      <text x="394" y="251" text-anchor="middle" class="mono" font-size="14" font-weight="700" letter-spacing="0.6" fill="#f0f6fc">HOST</text>
+      <text x="542" y="251" text-anchor="middle" class="mono" font-size="14" font-weight="700" letter-spacing="0.6" fill="#f0f6fc">GUEST</text>
+      <text x="588" y="251" text-anchor="middle" class="mono" font-size="14" font-weight="700" letter-spacing="0.8" fill="#e89275">CAP</text>
+    <!-- Readable 2-line description -->
+    <text x="354" y="291" class="sans" font-size="15.5" font-weight="600" fill="#d0d7de">Rounds to a hard cap.</text>
+    <text x="354" y="315" class="sans" font-size="15" font-weight="400" fill="#8b949e">Structured debate, host decides.</text>
+  </g>
+  <!-- BAY 03: Hand-off -->
+  <g id="level-03">
+    <rect x="648" y="66" width="294" height="274" rx="7" fill="#131a25" stroke="#242d3c" stroke-width="1.2"/>
+    <!-- Index + progression meter -->
+    <text x="664" y="93" class="mono" font-size="14.5" font-weight="700" letter-spacing="1.4" fill="#8b949e">LEVEL 03</text>
+    <rect x="886" y="84" width="7" height="7" rx="1" fill="#f0f6fc"/><rect x="897" y="84" width="7" height="7" rx="1" fill="#f0f6fc"/><rect x="908" y="84" width="7" height="7" rx="1" fill="#f0f6fc"/><rect x="919" y="84" width="7" height="7" rx="1" fill="#222b3a"/>
+    <!-- Level Title -->
+    <text x="664" y="125" class="sans" font-size="22" font-weight="700" letter-spacing="-0.3" fill="#f0f6fc">Hand-off</text>
+    <!-- Recessed schematic well -->
+    <rect x="662" y="142" width="266" height="122" rx="5" fill="#0a0e14" stroke="#1b2330" stroke-width="1"/>
+
+      <!-- Host outside isolated folder -->
+      <path d="M 685.0 199.5 L 685.0 190.5 A 17.0 17.0 0 0 1 719.0 190.5 L 719.0 199.5" fill="none" stroke="#f0f6fc" stroke-width="2" stroke-linecap="square"/><circle cx="702.0" cy="194.0" r="11.5" fill="rgba(217,119,87,0.16)" stroke="#d97757" stroke-width="2.2"/><circle cx="702.0" cy="194.0" r="4.8" fill="#d97757"/>
+
+      <!-- Isolated Guest Workspace Folder -->
+      <path d="M 784 167 L 784 157 L 828 157 L 836 167 L 914 167 L 914 231 L 784 231 Z" fill="rgba(16,163,127,0.16)" stroke="#10a37f" stroke-width="1.8" stroke-dasharray="5 3"/>
+      <text x="842" y="184" class="mono" font-size="13" font-weight="700" letter-spacing="0.8" fill="#32caa3">FOLDER</text>
+
+      <!-- Guest + Built artifact inside folder -->
+      <circle cx="814.0" cy="202.0" r="10.0" fill="#0a0e14" stroke="#10a37f" stroke-width="2.2"/><circle cx="814.0" cy="202.0" r="4.8" fill="#10a37f"/>
+      <rect x="842" y="193" width="54" height="4.5" rx="1" fill="#10a37f" opacity="0.88"/>
+      <rect x="842" y="202" width="40" height="4.5" rx="1" fill="#10a37f" opacity="0.58"/>
+      <rect x="842" y="211" width="46" height="4.5" rx="1" fill="#10a37f" opacity="0.72"/>
+
+      <!-- Top hand-off arrow (Host -> Folder) -->
+      <line x1="723.0" y1="180.0" x2="778.0" y2="180.0" stroke="#d97757" stroke-width="1.9" stroke-dasharray="4 4"/><path d="M 773.5 175.8 L 780.0 180.0 L 773.5 184.2" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="square"/>
+      <!-- Bottom inspect arrow (Folder -> Host) + crisp check badge -->
+      <line x1="780.0" y1="208.0" x2="725.0" y2="208.0" stroke="#d97757" stroke-width="1.9" opacity="0.88"/><line x1="780.0" y1="208.0" x2="725.0" y2="208.0" stroke="#f3a388" stroke-width="2.3" stroke-linecap="round" class="pulse-glint"/><path d="M 729.5 203.8 L 723.0 208.0 L 729.5 212.2" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="square"/>
+      <circle cx="753" cy="208" r="9.5" fill="#0a0e14" stroke="#d97757" stroke-width="1.8"/>
+      <path d="M 748.8 208 L 752.0 211.4 L 757.8 204.6" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <!-- Unified baseline labels -->
+      <text x="702" y="251" text-anchor="middle" class="mono" font-size="14" font-weight="700" letter-spacing="0.6" fill="#f0f6fc">HOST</text>
+      <text x="849.0" y="251" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" letter-spacing="0.6" fill="#a3adb8">GUEST BUILDS</text>
+    <!-- Readable 2-line description -->
+    <text x="664" y="291" class="sans" font-size="15.5" font-weight="600" fill="#d0d7de">Guest builds in its own folder.</text>
+    <text x="664" y="315" class="sans" font-size="15" font-weight="400" fill="#8b949e">Host inspects before merge.</text>
+  </g>
+  <!-- BAY 04: Loop -->
+  <g id="level-04">
+    <rect x="958" y="66" width="294" height="274" rx="7" fill="#131a25" stroke="#242d3c" stroke-width="1.2"/>
+    <!-- Index + progression meter -->
+    <text x="974" y="93" class="mono" font-size="14.5" font-weight="700" letter-spacing="1.4" fill="#8b949e">LEVEL 04</text>
+    <rect x="1196" y="84" width="7" height="7" rx="1" fill="#f0f6fc"/><rect x="1207" y="84" width="7" height="7" rx="1" fill="#f0f6fc"/><rect x="1218" y="84" width="7" height="7" rx="1" fill="#f0f6fc"/><rect x="1229" y="84" width="7" height="7" rx="1" fill="#f0f6fc"/>
+    <!-- Level Title -->
+    <text x="974" y="125" class="sans" font-size="22" font-weight="700" letter-spacing="-0.3" fill="#f0f6fc">Loop</text>
+    <!-- Recessed schematic well -->
+    <rect x="972" y="142" width="266" height="122" rx="5" fill="#0a0e14" stroke="#1b2330" stroke-width="1"/>
+
+      <!-- Closed clockwise protocol circuit (4 uniform solid rails + subtle traveling glint) -->
+      <line x1="1046.0" y1="182.0" x2="1162.0" y2="182.0" stroke="#d97757" stroke-width="1.9" opacity="0.88"/><line x1="1046.0" y1="182.0" x2="1162.0" y2="182.0" stroke="#f3a388" stroke-width="2.3" stroke-linecap="round" class="pulse-glint"/><path d="M 1157.5 177.8 L 1164.0 182.0 L 1157.5 186.2" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="square"/>
+      <line x1="1180.0" y1="197.0" x2="1180.0" y2="207.5" stroke="#10a37f" stroke-width="1.9" opacity="0.88"/><line x1="1180.0" y1="197.0" x2="1180.0" y2="207.5" stroke="#4be0ba" stroke-width="2.3" stroke-linecap="round" class="pulse-glint"/><path d="M 1175.8 203.5 L 1180.0 209.5 L 1184.2 203.5" fill="none" stroke="#10a37f" stroke-width="2" stroke-linecap="square"/>
+      <line x1="1164.0" y1="224.0" x2="1048.0" y2="224.0" stroke="#d97757" stroke-width="1.9" opacity="0.88"/><line x1="1164.0" y1="224.0" x2="1048.0" y2="224.0" stroke="#f3a388" stroke-width="2.3" stroke-linecap="round" class="pulse-glint"/><path d="M 1052.5 219.8 L 1046.0 224.0 L 1052.5 228.2" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="square"/>
+      <line x1="1030.0" y1="209.0" x2="1030.0" y2="198.5" stroke="#4c8df6" stroke-width="1.9" opacity="0.88"/><line x1="1030.0" y1="209.0" x2="1030.0" y2="198.5" stroke="#8bb8fc" stroke-width="2.3" stroke-linecap="round" class="pulse-glint"/><path d="M 1025.8 202.5 L 1030.0 196.5 L 1034.2 202.5" fill="none" stroke="#4c8df6" stroke-width="2" stroke-linecap="square"/>
+
+      <!-- Center datum crosshair -->
+      <line x1="1099" y1="203" x2="1111" y2="203" stroke="#3a4557" stroke-width="1.2"/>
+      <line x1="1105" y1="197" x2="1105" y2="209" stroke="#3a4557" stroke-width="1.2"/>
+
+      <!-- 4 Station Nodes (adjacent steps never share a model family) -->
+      <circle cx="1030" cy="182" r="9.5" fill="rgba(217,119,87,0.16)" stroke="#d97757" stroke-width="2.2"/>
+      <circle cx="1030" cy="182" r="4.0" fill="#d97757"/>
+      <text x="1030" y="163" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" letter-spacing="0.8" fill="#f0f6fc">PLAN</text>
+
+      <circle cx="1180" cy="182" r="9.5" fill="rgba(16,163,127,0.16)" stroke="#10a37f" stroke-width="2.2"/>
+      <circle cx="1180" cy="182" r="4.0" fill="#10a37f"/>
+      <text x="1180" y="163" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" letter-spacing="0.8" fill="#f0f6fc">REVIEW</text>
+
+      <circle cx="1180" cy="224" r="9.5" fill="rgba(217,119,87,0.16)" stroke="#d97757" stroke-width="2.2"/>
+      <circle cx="1180" cy="224" r="4.0" fill="#d97757"/>
+      <text x="1180" y="251" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" letter-spacing="0.8" fill="#f0f6fc">BUILD</text>
+
+      <circle cx="1030" cy="224" r="9.5" fill="rgba(76,141,246,0.16)" stroke="#4c8df6" stroke-width="2.2"/>
+      <circle cx="1030" cy="224" r="4.0" fill="#4c8df6"/>
+      <text x="1030" y="251" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" letter-spacing="0.4" fill="#72a6fa">COLD CHECK</text>
+    <!-- Readable 2-line description -->
+    <text x="974" y="291" class="sans" font-size="15.5" font-weight="600" fill="#d0d7de">Plan, review, build, cold check.</text>
+    <text x="974" y="315" class="sans" font-size="15" font-weight="400" fill="#8b949e">Builder never grades the work.</text>
+  </g>
+</svg>
