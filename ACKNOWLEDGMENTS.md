@@ -37,3 +37,15 @@ The proposed rule that a first-round approval must include at least three findin
 ## Merge handling
 
 While #16 is a draft, all six contributor PRs remain open. After #16 merges, verify the replacement behavior before closing #11, #13 and #15 as superseded, linking this acknowledgment and the merged change. Reconcile #12's remaining points separately; keep #9 and #6 available for their outstanding features. Do not mark unimplemented work complete merely because part of its rationale informed the new workflow.
+
+## Council (3.0)
+
+The Council release adds a third model family and overlaps several open reports and pull requests. As with #16, no commits were cherry-picked; credit here recognizes the reports and proposed approaches.
+
+| Contribution | Contributor | What Council does about it | Disposition |
+|---|---|---|---|
+| [#43: Codex build mode keeps user MCP servers enabled](https://github.com/chaseai-yt/claudex-loop/issues/43), [#45](https://github.com/chaseai-yt/claudex-loop/pull/45), [#51](https://github.com/chaseai-yt/claudex-loop/pull/51) | [@michaelpmi](https://github.com/michaelpmi), [@codingleon888](https://github.com/codingleon888), [@rashidbittar7-a11y](https://github.com/rashidbittar7-a11y) | Delegated builds now switch off every enabled Codex MCP server by default, using the same listing as reviews. A user who wants builders to keep their MCP servers opts in once at setup (`build_connectors`), and the result records which it was. | Addressed with an opt-in rather than unconditionally. Review the open PRs against this and close with credit if the maintainers agree. |
+| [#46: restrict review severity to the values validation accepts](https://github.com/chaseai-yt/claudex-loop/pull/46) | [@codingleon888](https://github.com/codingleon888) | The review schema now lists `high`, `medium` and `low` for `severity`, so a provider cannot return a value the validator then rejects. Found independently when Gemini returned `critical`. | Same defect; reconcile with the open PR. |
+| [#9: third-provider adapters](https://github.com/chaseai-yt/claudex-loop/pull/9) | [Uwe Jörk / @ujconsulting](https://github.com/ujconsulting) | Gemini through the Antigravity CLI is a third provider for review and inspection. This is not the quota-fallback chain that PR proposed: nothing falls back silently, and the user names or saves the seat. | The fallback and quota request remains open. |
+
+The runner moved from `skills/claudex-loop/scripts/runner.py` to `skills/council/scripts/runner.py`, with a forwarding stub at the old path. Open pull requests that touch the runner need a rebase onto the new path; Git's rename detection carries most of them.

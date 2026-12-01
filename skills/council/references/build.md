@@ -1,6 +1,6 @@
 # Build and final inspection
 
-Resolve the shared runner from the installed claudex-loop skill. Keep the spec and run artifacts available to both providers. Preserve user-selected toolchains and carry exact acceptance criteria and proof commands into the build.
+Resolve the shared runner from the installed council skill. Keep the spec and run artifacts available to every seat that takes part. Preserve user-selected toolchains and carry exact acceptance criteria and proof commands into the build.
 
 ## Preparation
 
@@ -15,7 +15,7 @@ python RUNNER build --host claude --builder codex --repo PROJECT --plan PLAN_PAT
 python RUNNER build --host codex --builder claude --repo PROJECT --plan PLAN_PATH --approval APPROVED_RESULT --proof "npm test"
 ```
 
-Codex builds with `workspace-write` and noninteractive approvals, not a global sandbox bypass. Claude builds with its normal configured permissions and `acceptEdits`; commands still requiring approval are denied in headless mode. Confirm any required proof-command permissions using the provider's supported configuration before launch. Never respond to a denial by silently turning on permission bypass. If the external builder cannot perform required work, report it or have the already-authorized host perform that portion and log authorship.
+A delegated builder is Claude or Codex. By default it gets no MCP servers or connectors: an unattended builder with approvals off should not be able to act outside the checkout. If the user saved `build_connectors` on at setup, a builder keeps its MCP servers (the result records `build_connectors`); user hooks stay off either way. Codex builds with `workspace-write` and noninteractive approvals, not a global sandbox bypass, with any extra writable folders from the user's config cleared. Claude builds with its normal configured permissions and `acceptEdits`; commands still requiring approval are denied in headless mode. Confirm any required proof-command permissions using the provider's supported configuration before launch. Never respond to a denial by silently turning on permission bypass. If the external builder cannot perform required work, report it or have the already-authorized host perform that portion and log authorship.
 
 For an explicitly requested standalone work order without plan review, replace `--approval` with `--unreviewed-spec`; record the missing review. This does not waive independent inspection of the final code.
 
@@ -28,7 +28,11 @@ Read all changes relative to the pre-build commit, including staged changes, del
 ```text
 python RUNNER inspect --host claude --builder codex --repo PROJECT --plan PLAN_PATH --base BASE_COMMIT
 python RUNNER inspect --host codex --builder claude --repo PROJECT --plan PLAN_PATH --base BASE_COMMIT
+python RUNNER inspect --host claude --builder claude --approval APPROVED_RESULT --repo PROJECT --plan PLAN_PATH --base BASE_COMMIT
+python RUNNER inspect --host claude --builder claude --inspector gemini --repo PROJECT --plan PLAN_PATH --base BASE_COMMIT
 ```
+
+Without `--inspector` the runner picks a set-up seat that did not build, preferring one that neither planned nor reviewed. Pass `--approval APPROVED_RESULT` (or `--reviewer SEAT`) so it knows who reviewed the plan; otherwise it assumes the saved default guest did.
 
 The runner supplies the tracked diff plus a manifest of all changed and untracked files. The reviewer must open added files. It fingerprints the inspected state and refuses approval if code changes during inspection. Ignored files are not enumerated by Git: inspect any ignored build deliverables separately. Changed submodules require an explicit inspection path rather than a silently incomplete diff.
 

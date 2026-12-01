@@ -13,7 +13,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("runner", ROOT / "skills/claudex-loop/scripts/runner.py")
+SPEC = importlib.util.spec_from_file_location("runner", ROOT / "skills/council/scripts/runner.py")
 runner = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(runner)
 SESSION = "12345678-1234-4567-8123-123456789abc"
@@ -28,6 +28,8 @@ if '--version' in sys.argv:
 if sys.argv[1:3] == ['mcp', 'list']:
     print(os.environ.get('FAKE_MCP', '[]'))
     sys.exit(0)
+if sys.argv[1:] in (['models'], ['login', 'status'], ['auth', 'status']):
+    sys.exit(int(os.environ.get('FAKE_SIGNED_OUT', '0')))
 prompt = sys.stdin.read()
 case = os.environ.get('FAKE_CASE', 'ok')
 if case == 'timeout':
@@ -58,7 +60,18 @@ if case == 'malformed':
     review = {'verdict':'APPROVED'}
 if case == 'arrow':
     review['summary'] = 'Sound ' + chr(0x2192) + ' ok'
-if 'exec' in sys.argv:
+if '--disable-slash-commands' in sys.argv:  # Antigravity (agy): stream-json events, prompt in a file
+    print('agy: starting up')
+    print(json.dumps({'event':'init','conversation_id':session,'init':{'model':'gemini-test'}}))
+    print(json.dumps({'event':'step_update','step_update':{'state':'ACTIVE','tool_name':'read_file'}}))
+    print(json.dumps({'event':'step_update','step_update':{'state':'ERROR','tool_name':'write_file'}}))
+    if case != 'incomplete':
+        result = {'conversation_id':session,'status':'SUCCESS','response':json.dumps(review),
+                  'structured_output':review,'usage':{'input_tokens':10}}
+        if case == 'turn_failed':
+            result.update(status='ERROR', error='quota exhausted')
+        print(json.dumps({'event':'result','result':result}))
+elif 'exec' in sys.argv:
     output = pathlib.Path(sys.argv[sys.argv.index('-o')+1])
     output.write_text('Built; proof passed.' if case == 'build' else json.dumps(review))
     print(json.dumps({'type':'thread.started', 'thread_id':session}))
@@ -86,6 +99,12 @@ class RunnerTests(unittest.TestCase):
         self.plan = self.root / "custom plan.md"
         self.plan.write_text("# Work order\nKeep the original until the copy is verified.\n", encoding="utf-8")
         self.artifacts = self.root / "runs"
+        # Saved first-use choices live under COUNCIL_HOME; never read the developer's own.
+        self.home = self.root / "council-home"
+        isolate = patch.dict(os.environ, {"COUNCIL_HOME": str(self.home)})
+        isolate.start()
+        self.addCleanup(isolate.stop)
+        os.environ.pop("COUNCIL_GUEST", None)  # restored by the patch above; set when a guest runs this suite
         self.cli = self.root / "fake_cli.py"
         self.cli.write_text(FAKE_CLI)
         self.git("init", "-q")
@@ -390,7 +409,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(claude[claude.index("--mcp-config") + 1], '{"mcpServers":{}}')
         self.assertIn("--strict-mcp-config", claude)
         codex = runner.command("codex", "build", self.root)
-        self.assertEqual(codex.count("--disable"), 2)
+        self.assertEqual(codex.count("--disable"), 3)
         self.assertIn("notify=[]", codex)
 
     def test_staged_rename_lists_old_path_as_deleted(self):
@@ -415,7 +434,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(record["disabled_mcp_servers"], ["github"])
         self.assertIn("mcp_servers.github.enabled=false", argv)
         self.assertNotIn("mcp_servers.off.enabled=false", argv)
-        self.assertEqual(argv.count("--disable"), 2)
+        self.assertEqual(argv.count("--disable"), 3)
 
     def test_codex_review_fails_closed_when_mcp_listing_is_unusable(self):
         for listing in ("not json", json.dumps([{"name": "bad name; rm", "enabled": True}])):
@@ -451,6 +470,277 @@ class RunnerTests(unittest.TestCase):
         code, _, _, error = self.invoke(extra=("--artifacts", str(self.repo / "runs")))
         self.assertEqual(code, 1)
         self.assertIn("outside", error)
+
+    # --- Council: a third family (Gemini through Antigravity), saved choices, connectors ---
+
+    def configure(self, **values):
+        self.home.mkdir(parents=True, exist_ok=True)
+        (self.home / "config.json").write_text(json.dumps(values), encoding="utf-8")
+
+    def argv_of(self, record):
+        return json.loads((Path(record["artifacts"]) / "command.json").read_text(encoding="utf-8"))
+
+    def test_nothing_saved_keeps_two_provider_roles(self):
+        expected = {("claude", None): ("codex", "codex"), ("claude", "codex"): ("codex", "claude"),
+                    ("codex", None): ("claude", "claude"), ("codex", "claude"): ("claude", "codex")}
+        for (host, builder), (reviewer, inspector) in expected.items():
+            roles = runner.resolve_roles(host, builder=builder, config=runner.load_config())
+            self.assertEqual((roles["reviewer"], roles["inspector"]), (reviewer, inspector), (host, builder))
+
+    def test_three_seats_pick_a_cold_inspector_and_never_the_builder(self):
+        config = {"seats": ["claude", "codex", "gemini"], "default_guest": {"claude": "gemini"}}
+        roles = runner.resolve_roles("claude", config=config)
+        self.assertEqual((roles["reviewer"], roles["builder"], roles["inspector"]), ("gemini", "claude", "codex"))
+        self.assertEqual(runner.resolve_roles("claude", builder="codex", config=config)["inspector"], "gemini")
+        roles = runner.resolve_roles("codex", config=config)  # no guest saved for this host
+        self.assertEqual((roles["reviewer"], roles["inspector"]), ("claude", "gemini"))
+        self.assertEqual(runner.resolve_roles("claude", reviewer="codex", config=config)["reviewer"], "codex")
+        for bad in ({"reviewer": "claude"}, {"builder": "codex", "inspector": "codex"}):
+            with self.assertRaises(runner.RunError):
+                runner.resolve_roles("claude", config=config, **bad)
+
+    def test_saved_default_guest_reviews_and_explicit_reviewer_wins(self):
+        self.configure(seats=["claude", "codex", "gemini"], default_guest={"claude": "gemini"})
+        _, record, _, _ = self.invoke()
+        self.assertEqual((record["provider"], record["roles"]["reviewer"]), ("gemini", "gemini"))
+        _, record, _, _ = self.invoke(extra=("--reviewer", "codex"))
+        self.assertEqual((record["provider"], record["roles"]["reviewer"]), ("codex", "codex"))
+
+    def test_gemini_review_is_read_only_structured_and_bound_to_the_plan(self):
+        code, record, path, _ = self.invoke(extra=("--reviewer", "gemini"))
+        self.assertEqual(code, 0, record)
+        self.assertEqual((record["provider"], record["session_id"]), ("gemini", SESSION))
+        self.assertEqual(record["response"]["verdict"], "APPROVED")
+        self.assertEqual(record["observed_models"], ["gemini-test"])
+        self.assertEqual((record["tools_used"], record["refused_tool_calls"]), ({"read_file": 1}, 1))
+        run, argv = path.parent, self.argv_of(record)
+        rules = json.loads((run / "gemini-settings.json").read_text(encoding="utf-8"))["permissions"]
+        self.assertEqual(rules["deny"][:3], ["write_file(*)", "command(*)", "mcp(*)"])
+        self.assertTrue({"read_url(*)", "execute_url(*)", "download_url(*)"} <= set(rules["deny"]))
+        self.assertEqual(argv[argv.index("--mode") + 1], "accept-edits")
+        self.assertEqual(len(rules["allow"]), 2)
+        self.assertTrue(all(rule.startswith("read_file(") and "\\" not in rule for rule in rules["allow"]))
+        self.assertEqual(argv[argv.index("--settings") + 1], str(run / "gemini-settings.json"))
+        self.assertEqual(argv[argv.index("--json-schema") + 1], str(run / "schema.json"))
+        self.assertIn("prompt.txt", argv[argv.index("-p") + 1])
+        self.assertNotIn(self.plan.read_text(encoding="utf-8"), argv[argv.index("-p") + 1])
+        for flag in ("--dangerously-skip-permissions", "--agent", "--add-dir"):
+            self.assertNotIn(flag, argv)
+        self.assertIn("--disable-slash-commands", argv)
+        runner.check_approval(record, self.plan, self.repo)
+        self.plan.write_text("Different requirements")
+        with self.assertRaises(runner.RunError):
+            runner.check_approval(record, self.plan, self.repo)
+
+    def test_gemini_resume_uses_the_explicit_conversation_and_refuses_another(self):
+        _, _, previous, _ = self.invoke(case="revise", extra=("--reviewer", "gemini"))
+        code, record, _, _ = self.invoke(extra=("--reviewer", "gemini", "--resume", str(previous)))
+        self.assertEqual(code, 0, record)
+        argv = self.argv_of(record)
+        self.assertEqual(argv[argv.index("--conversation") + 1], SESSION)
+        code, record, _, _ = self.invoke(case="wrong_session",
+                                         extra=("--reviewer", "gemini", "--resume", str(previous)))
+        self.assertEqual(code, 1)
+        self.assertIn("different session", record["error"])
+
+    def test_gemini_failures_never_approve(self):
+        for case in ("exit", "empty", "malformed", "turn_failed", "incomplete"):
+            with self.subTest(case=case):
+                code, record, _, _ = self.invoke(case=case, extra=("--reviewer", "gemini"))
+                self.assertEqual((code, record["status"]), (1, "failed"))
+                with self.assertRaises(runner.RunError):
+                    runner.check_approval(record, self.plan, self.repo)
+
+    def test_review_schema_and_validation_agree_on_severity(self):
+        item = runner.REVIEW_SCHEMA["properties"]["findings"]["items"]["properties"]["severity"]
+        self.assertEqual(item["enum"], ["high", "medium", "low"])
+        value = copy.deepcopy(GOOD)
+        value.update(verdict="REVISE", findings=[{"id": "1", "severity": "critical", "path": "plan",
+                                                  "evidence": "data loss", "fix": "retain copy"}])
+        with self.assertRaises(runner.RunError):
+            runner.validate_review(value)
+
+    def test_gemini_inspects_as_third_seat_but_is_never_a_delegated_builder(self):
+        self.configure(seats=["claude", "codex", "gemini"], default_guest={"claude": "gemini"})
+        (self.repo / "new.py").write_text("print(1)\n")
+        code, record, path, _ = self.invoke(mode="inspect", extra=("--base", self.base, "--builder", "codex"))
+        self.assertEqual(code, 0, record)
+        self.assertEqual((record["provider"], record["roles"]["inspector"]), ("gemini", "gemini"))
+        self.assertIn("new.py", (path.parent / "prompt.txt").read_text(encoding="utf-8"))
+        with patch.object(runner, "execute", wraps=runner.execute) as launch:
+            code, record, _, error = self.invoke(mode="build", case="build", extra=(
+                "--builder", "gemini", "--unreviewed-spec", "--proof", "python -m unittest"))
+        self.assertEqual(code, 1)
+        launch.assert_not_called()
+        self.assertIn("Gemini cannot be a delegated builder", error)
+        self.assertFalse((self.repo / "built.py").exists())
+
+    def test_provider_cannot_contradict_a_named_role_and_gemini_can_host(self):
+        code, record, _, error = self.invoke(extra=("--reviewer", "gemini", "--provider", "codex"))
+        self.assertEqual((code, record), (1, None))
+        self.assertIn("contradicts", error)
+        roles = runner.resolve_roles("gemini")  # an Antigravity host builds directly, as any host does
+        self.assertEqual((roles["reviewer"], roles["builder"], roles["inspector"]), ("claude", "gemini", "codex"))
+        with self.assertRaises(runner.RunError):
+            runner.resolve_roles("claude", builder="gemini")  # but is never a delegated builder
+        code, record, _, _ = self.invoke(host="gemini")
+        self.assertEqual((code, record["provider"]), (0, "claude"))
+
+    def test_inspector_stays_cold_when_the_approval_names_another_reviewer(self):
+        self.configure(seats=["claude", "codex", "gemini"], default_guest={"claude": "gemini"})
+        _, _, approval, _ = self.invoke(extra=("--reviewer", "codex"))  # the user overrode the saved guest
+        (self.repo / "new.py").write_text("print(1)\n")
+        _, record, _, _ = self.invoke(mode="inspect", extra=("--base", self.base, "--approval", str(approval)))
+        self.assertEqual(record["roles"]["inspector"], "gemini")
+        _, record, _, _ = self.invoke(mode="inspect", extra=("--base", self.base))
+        self.assertEqual(record["roles"]["inspector"], "codex")
+
+    def test_a_guest_cannot_call_guests_and_children_are_marked(self):
+        with patch.dict(os.environ, {"COUNCIL_GUEST": "1"}):
+            code, record, _, error = self.invoke()
+            self.assertEqual((code, record), (1, None))
+            self.assertIn("guest", error)
+            self.assertEqual(self.run_main("seats")[0], 0)  # looking is still allowed
+        with patch.object(runner.subprocess, "Popen", wraps=runner.subprocess.Popen) as popen:
+            self.invoke()
+        launches = [call for call in popen.call_args_list if call.kwargs.get("stdin") == subprocess.PIPE]
+        self.assertEqual(launches[-1].kwargs["env"]["COUNCIL_GUEST"], "1")
+
+    def test_old_runner_path_forwards_to_the_moved_runner(self):
+        stub = ROOT / "skills/claudex-loop/scripts/runner.py"
+        result = subprocess.run([sys.executable, str(stub), "roles", "--host", "claude"],
+                                capture_output=True, text=True, env={**os.environ, "COUNCIL_HOME": str(self.home)})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["reviewer"], "codex")
+
+    def test_gemini_gets_a_longer_default_timeout(self):
+        with patch.object(runner, "execute", return_value=0) as launch:
+            self.invoke(extra=("--reviewer", "gemini"))
+            self.invoke()
+        self.assertEqual([call.args[4] for call in launch.call_args_list], [1500, 600])
+
+    def test_builders_get_connectors_only_when_the_user_chose_them(self):
+        servers = json.dumps([{"name": "github", "enabled": True}])
+        build = ("--builder", "codex", "--unreviewed-spec", "--proof", "python -m unittest")
+        with patch.dict(os.environ, {"FAKE_MCP": servers}):
+            _, off, _, _ = self.invoke(mode="build", case="build", extra=build)  # nothing saved: off (#43)
+            self.git("clean", "-fdq")
+            self.configure(build_connectors=True)
+            _, on, _, _ = self.invoke(mode="build", case="build", extra=build)
+        self.assertEqual((off["build_connectors"], off["disabled_mcp_servers"]), (False, ["github"]))
+        self.assertIn("mcp_servers.github.enabled=false", self.argv_of(off))
+        self.assertEqual((on["build_connectors"], on["disabled_mcp_servers"]), (True, []))
+        self.assertNotIn("mcp_servers.github.enabled=false", self.argv_of(on))
+        self.assertIn("--strict-mcp-config", runner.command("claude", "build", self.root))
+        opted_in = runner.command("claude", "build", self.root, connectors=True)
+        self.assertNotIn("--strict-mcp-config", opted_in)
+        self.assertEqual(json.loads(opted_in[opted_in.index("--settings") + 1]), {"disableAllHooks": True})
+
+    def run_main(self, *args, env=None):
+        output, error = io.StringIO(), io.StringIO()
+        with patch.object(runner, "cli_prefix", return_value=[sys.executable, str(self.cli)]), \
+             patch.dict(os.environ, env or {}), \
+             contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
+            code = runner.main(list(args))
+        return code, output.getvalue(), error.getvalue()
+
+    def test_seats_reports_what_is_installed_and_suggests_a_guest(self):
+        code, output, _ = self.run_main("seats", "--host", "claude")
+        report = json.loads(output)
+        self.assertEqual(code, 0)
+        self.assertEqual(set(report["seats"]), set(runner.PROVIDERS))
+        self.assertTrue(all(seat["installed"] and seat["signed_in"] and seat["version"] == "fake-cli 1.0"
+                            for seat in report["seats"].values()))
+        self.assertEqual((report["needs_setup"], report["suggested_default_guest"]), (True, "gemini"))
+        self.assertEqual(report["usable_guests"], ["gemini", "codex"])
+        code, output, _ = self.run_main("seats", "--host", "claude", env={"FAKE_SIGNED_OUT": "1"})
+        report = json.loads(output)
+        self.assertEqual((report["suggested_default_guest"], report["usable_guests"]), (None, []))
+        with patch.object(runner, "cli_prefix", side_effect=runner.RunError("missing")):
+            self.assertFalse(runner.probe_seat("gemini")["installed"])
+
+    def test_setup_saves_choices_per_host_and_rejects_a_bad_guest(self):
+        code, _, error = self.run_main("setup", "--host", "claude", "--default-guest", "claude")
+        self.assertEqual(code, 1)
+        self.assertIn("other than the host", error)
+        code, _, _ = self.run_main("setup", "--host", "claude", "--default-guest", "gemini",
+                                   "--build-connectors", "on")
+        self.assertEqual(code, 0)
+        code, _, _ = self.run_main("setup", "--host", "codex", "--default-guest", "claude")
+        saved = json.loads((self.home / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["default_guest"], {"claude": "gemini", "codex": "claude"})
+        self.assertEqual((saved["seats"], saved["build_connectors"]), (["claude", "codex", "gemini"], True))
+        code, output, _ = self.run_main("seats", "--host", "claude")
+        self.assertFalse(json.loads(output)["needs_setup"])
+        code, output, _ = self.run_main("roles", "--host", "claude")
+        self.assertEqual(json.loads(output)["reviewer"], "gemini")
+        code, _, error = self.run_main("roles")
+        self.assertEqual(code, 1)
+        self.assertIn("--host is required", error)
+        code, _, error = self.run_main("roles", "--host", "claude", "--reviewer", "gemini", "--provider", "codex")
+        self.assertEqual(code, 1)
+        self.assertIn("contradicts", error)
+
+    def test_setup_keeps_an_earlier_choice_of_seats(self):
+        self.run_main("setup", "--host", "claude", "--default-guest", "codex", "--seats", "claude,codex")
+        self.run_main("setup", "--host", "codex", "--default-guest", "claude")
+        saved = json.loads((self.home / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["seats"], ["claude", "codex"])  # Gemini was left out and stays out
+        self.run_main("setup", "--host", "codex", "--default-guest", "gemini")
+        saved = json.loads((self.home / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["seats"], ["claude", "codex", "gemini"])  # naming it as the guest adds it
+
+    def test_run_records_default_to_the_council_home_not_the_temp_folder(self):
+        output, error = io.StringIO(), io.StringIO()
+        with patch.object(runner, "cli_prefix", return_value=[sys.executable, str(self.cli)]),              patch.dict(os.environ, {"FAKE_CASE": "ok", "FAKE_PLAN": str(self.plan)}),              contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
+            code = runner.main(["review", "--host", "claude", "--repo", str(self.repo), "--plan", str(self.plan)])
+        self.assertEqual(code, 0, error.getvalue())
+        records = list((self.home / "runs").glob("*/result.json"))
+        self.assertEqual(len(records), 1)
+
+    def test_saved_seats_decide_the_fallback_reviewer_and_signed_out_seats_are_left_out(self):
+        config = {"seats": ["codex", "gemini"], "default_guest": {"gemini": "codex"}}
+        self.assertEqual(runner.resolve_roles("codex", config=config)["reviewer"], "gemini")
+        with patch.object(runner, "probe_seat", side_effect=lambda p: {"installed": True, "signed_in": p != "codex"}):
+            self.run_main("setup", "--host", "claude", "--default-guest", "gemini")
+        saved = json.loads((self.home / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["seats"], ["claude", "gemini"])
+        self.assertEqual(runner.resolve_roles("claude", config=saved)["inspector"], "gemini")
+        self.assertEqual(list(self.home.glob("*.tmp")), [])
+
+    def test_formal_codex_calls_switch_hooks_and_saved_rules_off(self):
+        for mode, session in (("review", None), ("review", SESSION), ("build", None), ("build", SESSION)):
+            args = runner.command("codex", mode, self.root, session=session)
+            self.assertIn("hooks", [args[i + 1] for i, a in enumerate(args) if a == "--disable"])
+            self.assertIn("--ignore-rules", args)
+            self.assertEqual("sandbox_workspace_write.writable_roots=[]" in args, mode == "build")
+
+    def test_setup_drops_defaults_that_point_outside_the_seats_and_refuses_a_signed_out_guest(self):
+        self.run_main("setup", "--host", "claude", "--default-guest", "gemini")
+        self.run_main("setup", "--host", "codex", "--default-guest", "claude", "--seats", "claude,codex")
+        saved = json.loads((self.home / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual((saved["seats"], saved["default_guest"]), (["claude", "codex"], {"codex": "claude"}))
+        self.assertEqual(runner.resolve_roles("claude", config=saved)["reviewer"], "codex")
+        self.assertEqual(list(self.home.glob("*.tmp")), [])
+        code, _, error = self.run_main("setup", "--host", "claude", "--default-guest", "gemini",
+                                       env={"FAKE_SIGNED_OUT": "1"})
+        self.assertEqual(code, 1)
+        self.assertIn("not signed in", error)
+
+    def test_a_relative_council_home_is_resolved_before_the_checkout_check(self):
+        inside = os.path.relpath(self.repo / "council-home", os.getcwd())
+        output, error = io.StringIO(), io.StringIO()
+        with patch.object(runner, "cli_prefix", return_value=[sys.executable, str(self.cli)]),              patch.dict(os.environ, {"FAKE_CASE": "ok", "COUNCIL_HOME": inside}),              contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
+            code = runner.main(["review", "--host", "claude", "--repo", str(self.repo), "--plan", str(self.plan)])
+        self.assertEqual(code, 1)
+        self.assertIn("outside", error.getvalue())
+
+    def test_only_known_npm_shims_are_unwrapped_on_windows(self):
+        shim = self.root / "agy.cmd"
+        shim.write_text("@echo off")
+        with patch.object(runner.os, "name", "nt"):
+            with self.assertRaises(runner.RunError):
+                runner.cli_prefix("gemini", str(shim))
 
 
 if __name__ == "__main__":
