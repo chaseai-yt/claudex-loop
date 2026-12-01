@@ -728,19 +728,22 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("not signed in", error)
 
     def test_a_relative_council_home_is_resolved_before_the_checkout_check(self):
-        inside = os.path.relpath(self.repo / "council-home", os.getcwd())
+        here = os.getcwd()
+        os.chdir(self.repo)  # a relative path only means something from a known folder
+        self.addCleanup(os.chdir, here)
+        inside = "council-home"
         output, error = io.StringIO(), io.StringIO()
         with patch.object(runner, "cli_prefix", return_value=[sys.executable, str(self.cli)]),              patch.dict(os.environ, {"FAKE_CASE": "ok", "COUNCIL_HOME": inside}),              contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
             code = runner.main(["review", "--host", "claude", "--repo", str(self.repo), "--plan", str(self.plan)])
         self.assertEqual(code, 1)
         self.assertIn("outside", error.getvalue())
 
+    @unittest.skipUnless(os.name == "nt", "npm .cmd shims exist only on Windows")
     def test_only_known_npm_shims_are_unwrapped_on_windows(self):
         shim = self.root / "agy.cmd"
         shim.write_text("@echo off")
-        with patch.object(runner.os, "name", "nt"):
-            with self.assertRaises(runner.RunError):
-                runner.cli_prefix("gemini", str(shim))
+        with self.assertRaises(runner.RunError):
+            runner.cli_prefix("gemini", str(shim))
 
 
 if __name__ == "__main__":
