@@ -228,12 +228,14 @@ class AskTests(unittest.TestCase):
                     self.assertEqual(argv[argv.index("--output-format") + 1], "stream-json")
                     self.assertIn((Path(result["run_dir"]) / "r1-brief.md").as_posix(), argv[argv.index("-p") + 1])
                     deny = self.settings(argv)["permissions"]["deny"]
-                    self.assertLessEqual(set((*GEMINI_DENY, "write_file(*)")), set(deny))
+                    # Research stays on in a read round: page reads are allowed, never denied.
+                    self.assertLessEqual(set((*GEMINI_DENY, "write_file(*)")) - {"read_url(*)"}, set(deny))
+                    self.assertNotIn("read_url(*)", deny)
                     self.assertIn("--disable-slash-commands", argv)
                     self.assertEqual(option_values(argv, "--mode"), ["accept-edits"])
                 else:
                     self.assertEqual(argv[:3], ["-p", "--output-format", "json"])
-                    self.assertEqual(argv[argv.index("--tools") + 1], "Read,Glob,Grep")
+                    self.assertEqual(argv[argv.index("--tools") + 1], "Read,Glob,Grep,WebSearch,WebFetch")
                     self.assertIn("--strict-mcp-config", argv)
                     self.assertEqual(argv[argv.index("--setting-sources") + 1], "")
                     self.assertEqual(argv[argv.index("--permission-mode") + 1], "dontAsk")
@@ -570,7 +572,7 @@ class AskTests(unittest.TestCase):
                 self.assertNotIn(flag, argv)
             self.assertNotIn("disableAllHooks", settings)
         else:
-            self.assertEqual(option_values(argv, "--tools"), ["Read,Glob,Grep,Edit,Write"])
+            self.assertEqual(option_values(argv, "--tools"), ["Read,Glob,Grep,WebSearch,WebFetch,Edit,Write"])
             self.assertIn("--strict-mcp-config", argv)
             self.assertEqual(option_values(argv, "--setting-sources"), [""])
             self.assertEqual(option_values(argv, "--permission-mode"), ["dontAsk"])

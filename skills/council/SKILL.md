@@ -87,7 +87,7 @@ Typed forms are few on purpose: `/council` alone means "recommend who to bring i
 
    The script saves everything in one run folder and prints one line of JSON. What the guest gets depends on the kind of round:
 
-   - **A read round (no `--write`) is locked down.** The guest can read and cannot write. It runs without the user's connectors and MCP servers, so it has nothing it could send, post or change. The user's hooks are off for `codex` and `claude`; `gemini` has no switch for plugin hooks, so use another seat when a run must be hook-free.
+   - **A read round (no `--write`) cannot change anything.** The guest can read the project and research on the web, and cannot write. It runs without the user's connectors and MCP servers, so it has nothing it could send, post or change. The user's hooks are off for `codex` and `claude`; `gemini` has no switch for plugin hooks, so use another seat when a run must be hook-free.
    - **A write round (`--write`) can write only in that folder**, in one of three setups, reported as `guest_setup`:
      - `standard`, the default: what a build needs, with none of the user's connectors. For `codex` that is its sandboxed shell with network and temp folders; `claude` and `gemini` get their file tools.
      - `own`: the user's own setup for that tool, connectors included, as if they had it open in another window. Used when the user chose it at first use; `--own` forces it for one round and needs the user's OK in this conversation.

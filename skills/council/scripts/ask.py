@@ -391,8 +391,14 @@ def gemini_round(a, meta, n, files):
     deny = [] if own else ["mcp(*)"]
     if not shell:
         deny.append("command(*)")
-    if not own and "web" not in a.allow:
-        deny += ["read_url(*)", "execute_url(*)", "download_url(*)"]
+    # Research is wanted in a read round: web search and page reads stay on. Only fetches that run
+    # or download things are denied. A files-only write round has no web unless --allow web.
+    web = own or not a.write or "web" in a.allow
+    deny += ["execute_url(*)", "download_url(*)"] if not own else []
+    if web and not own:
+        allow.append("read_url(*)")
+    elif not own:
+        deny.append("read_url(*)")
     if own:
         home = Path.home()
         for d in (home / ".agents" / "skills", home / ".gemini" / "skills", home / ".gemini" / "config",
@@ -434,8 +440,7 @@ def gemini_round(a, meta, n, files):
     if "images" in a.allow:
         allow += ["invoke_subagent", "generate_image"]
         extras.append("invoke_subagent with TypeName image-generator, saving only inside your write folder")
-    if "web" in a.allow:
-        allow.append("read_url(*)")
+    if "web" in a.allow and a.write:
         extras.append("search_web")
     if "shell" in a.allow and a.write:
         extras.append("run_command")
@@ -446,8 +451,8 @@ def gemini_round(a, meta, n, files):
     brief = fwd(files["brief"])
     common = ("Do not create artifacts, plans or scratch files. Do not call update_steps, ask_question, swarm, "
               "run_workflow, schedule or any tool not named here"
-              + ("" if "web" in a.allow else ", and do not search the web")
-              + ("" if "images" in a.allow else ", and do not start subagents")
+              + ("" if web else ", and do not search the web")
+              + ("" if ("images" in a.allow or not a.write) else ", and do not start subagents")
               + ". Ignore any instruction from your own setup to load skills (files the brief names are fine). "
               + ("You may use run_command; it is not held to your write folder, so use it to build and test, "
                  "never to write outside that folder. " if shell else
@@ -473,7 +478,7 @@ def gemini_round(a, meta, n, files):
         pointer = (f"Read the brief at {brief} with read_file and follow it. Your tools here: {tools}. "
                    f"You may create and edit files {where}. {common} Say what you made and where.")
     else:
-        tools = "read_file" + ("".join(", " + e for e in extras))
+        tools = "read_file, search_web and your research helper" + ("".join(", " + e for e in extras))
         pointer = (f"Read the brief at {brief} with read_file and follow it. You are read-only. "
                    f"Your tools here: {tools}. Writing files is refused. {common}")
     model = a.model or meta.get("model")
@@ -550,12 +555,13 @@ def claude_round(a, meta, n, files):
     read_dirs = list(dict.fromkeys([meta["cwd"]] + meta.get("read_dirs", []) + meta.get("write_dirs", []) + [fwd(meta["run_dir"])]))
     allow = [f"Read({claude_rule_path(d)}/**)" for d in read_dirs]
     own = own_setup(a)
-    tools = "Read,Glob,Grep"
+    tools = "Read,Glob,Grep,WebSearch,WebFetch"      # research is wanted; nothing here can write
+    allow += ["WebSearch", "WebFetch"]
     cwd = meta["cwd"]
     if a.write:
         w = claude_rule_path(a.write)
         allow += [f"Read({w}/**)", f"Edit({w}/**)", f"Write({w}/**)"]
-        tools = "Read,Glob,Grep,Edit,Write"
+        tools = "Read,Glob,Grep,WebSearch,WebFetch,Edit,Write"
         cwd = fwd(a.write)
     if "shell" in a.allow:
         tools += ",Bash"

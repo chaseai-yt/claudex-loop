@@ -16,7 +16,7 @@ If the host is Claude Code, this seat is **not** an outside view: it shares the 
 
 ## Read rounds
 
-The user's settings, hooks and connectors are not loaded. The guest runs with one settings file the script writes for that round, and only the Read, Glob and Grep tools exist. Anything outside the allowed folders is denied. Verified: no hook events in a guest round.
+The user's settings, hooks and connectors are not loaded. The guest runs with one settings file the script writes for that round, and only Read, Glob, Grep and the two web tools (search and fetch, for research) exist. Anything outside the allowed folders is denied. Verified: no hook events in a guest round.
 
 It can list and search the project on its own, so a brief does not have to name every file. It has no shell in a read round, so paste the diff, git history and any command output it needs into the brief.
 
