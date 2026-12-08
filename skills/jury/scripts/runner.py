@@ -77,11 +77,15 @@ def configured_seats(config: dict, host: str) -> list[str]:
 
 
 def saved_guest(config: dict, host: str | None) -> str | None:
-    """The default guest saved for this host, unless it is the host or was left out of the seats."""
+    """The default guest saved for this host, unless it was left out of the seats.
+
+    It may be the host's own family: someone with one subscription gets a fresh copy of the same
+    tool, started with none of the conversation, as their second opinion.
+    """
     guests = config.get("default_guest")
     guest = guests.get(host) if isinstance(guests, dict) and host else None
     explicit = config.get("seats") if isinstance(config.get("seats"), list) else None
-    if guest not in PROVIDERS or guest == host or (explicit and guest not in explicit):
+    if guest not in PROVIDERS or (explicit and guest not in explicit):
         return None
     return guest
 
@@ -90,6 +94,8 @@ def resolve_roles(host: str, reviewer: str | None = None, builder: str | None = 
                   inspector: str | None = None, config: dict | None = None) -> dict:
     config = config or {}
     seats = configured_seats(config, host)
+    # The user chose a fresh copy of the host's own family as the guest (one subscription).
+    same_family = saved_guest(config, host) == host
     if not reviewer:
         # Nothing saved for this host: the other one of Claude and Codex when it is a seat (always
         # true with no saved choices, exactly as before Gemini existed), else any other saved seat.
@@ -97,8 +103,9 @@ def resolve_roles(host: str, reviewer: str | None = None, builder: str | None = 
         reviewer = saved_guest(config, host) or next(iter(others), None)
         if not reviewer:
             raise RunError("No other provider is set up to review. Run setup, or name one with --reviewer.")
-    if reviewer == host:
-        raise RunError("The plan reviewer must be another provider. Change the host to swap roles.")
+    if reviewer == host and not same_family:
+        raise RunError("The plan reviewer must be another provider. Change the host to swap roles, or run "
+                       "setup with the host's own family as the default guest to use a fresh copy of it.")
     builder = builder or host
     if builder == "gemini" and host != "gemini":
         raise RunError("Gemini cannot be a delegated builder through this runner. Let the host or another "
@@ -109,10 +116,17 @@ def resolve_roles(host: str, reviewer: str | None = None, builder: str | None = 
         others = [p for p in seats if p != builder]
         cold = [p for p in others if p not in (host, reviewer)]
         inspector = next(iter(cold or [p for p in others if p != host] or others), None)
-    if not inspector or inspector == builder:
+        if not inspector and same_family:
+            inspector = builder     # no other family at all: a fresh copy that saw none of the build
+    if not inspector or (inspector == builder and not same_family):
         raise RunError("The inspector must be a different provider from the builder.")
-    return {"host": host, "planner": host, "reviewer": reviewer,
-            "builder": builder, "inspector": inspector}
+    roles = {"host": host, "planner": host, "reviewer": reviewer,
+             "builder": builder, "inspector": inspector}
+    if reviewer == host or inspector == builder:
+        # Say it wherever the roles are shown: this is a second look, not an outside view.
+        roles["same_family"] = [role for role, same in (("reviewer", reviewer == host),
+                                                        ("inspector", inspector == builder)) if same]
+    return roles
 
 
 def cli_prefix(provider: str, override: str | None = None) -> list[str]:
@@ -503,9 +517,10 @@ def run(args) -> int:
                           inspector=args.inspector, config=config)
     provider = args.provider or (roles["builder"] if args.mode == "build" else
                                  roles["inspector"] if args.mode == "inspect" else roles["reviewer"])
-    if args.mode == "review" and provider == args.host:
+    same_family = saved_guest(config, args.host) == args.host
+    if args.mode == "review" and provider == args.host and not same_family:
         raise RunError("Plan review must use the provider opposite the planner/host.")
-    if args.mode == "inspect" and provider == roles["builder"]:
+    if args.mode == "inspect" and provider == roles["builder"] and not same_family:
         raise RunError("Inspection must use the provider opposite the builder.")
     if args.mode == "build" and provider != roles["builder"]:
         raise RunError("Build provider must match the builder. Use --builder to change both roles.")
@@ -664,19 +679,31 @@ def probe_seat(provider: str) -> dict:
 def seats_report(host: str | None) -> dict:
     seats = {provider: probe_seat(provider) for provider in PROVIDERS}
     config = load_config()
-    usable = [p for p in GUEST_PREFERENCE if p != host and seats[p]["installed"]
-              and seats[p]["signed_in"] is not False]
+    # What the live test (`ask.py --check`) last found: a seat can be installed and signed in and
+    # still not answer, for example with no paid plan.
+    checked = config.get("checked") if isinstance(config.get("checked"), dict) else {}
+    for provider in PROVIDERS:
+        last = checked.get(provider) if isinstance(checked.get(provider), dict) else {}
+        seats[provider]["works"] = last.get("works") if seats[provider]["installed"] else None
+    def ready(provider: str) -> bool:
+        seat = seats[provider]
+        return bool(seat["installed"]) and seat["signed_in"] is not False and seat["works"] is not False
+    usable = [p for p in GUEST_PREFERENCE if p != host and ready(p)]
     saved = saved_guest(config, host)
+    # One working tool only: the guest is a fresh copy of the host's own family.
+    fallback = bool(host) and not usable and ready(host)
     return {"seats": seats, "config_path": str(jury_home() / "config.json"), "config": config,
-            "needs_setup": bool(host) and saved not in usable,
-            "suggested_default_guest": usable[0] if host and usable else None,
-            "usable_guests": usable if host else None}
+            "needs_setup": bool(host) and saved not in usable and not (saved == host and ready(host)),
+            "suggested_default_guest": (usable[0] if usable else host if fallback else None) if host else None,
+            "usable_guests": usable if host else None,
+            "same_family_fallback": fallback}
 
 
 def save_setup(args) -> dict:
     guest = args.default_guest
-    if not guest or guest == args.host:
-        raise RunError("setup needs --default-guest naming a provider other than the host.")
+    if not guest:
+        raise RunError("setup needs --default-guest: another provider, or the host's own family for a "
+                       "fresh copy of the same tool.")
     def installed(provider: str) -> bool:
         try:
             return bool(cli_prefix(provider))

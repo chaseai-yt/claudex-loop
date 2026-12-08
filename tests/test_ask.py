@@ -50,6 +50,10 @@ if argv[:2] == ['mcp', 'list']:
     print(os.environ.get('FAKE_MCP', '[]'))
     sys.exit(0)
 
+if argv in (['--version'], ['login', 'status'], ['auth', 'status'], ['models']):
+    print('fake-cli 1.0')
+    sys.exit(0)
+
 codex = argv[:1] == ['exec']
 gemini = '--output-format' in argv and argv[argv.index('--output-format') + 1] == 'stream-json'
 invocation.write_text(json.dumps({
@@ -634,6 +638,38 @@ class AskTests(unittest.TestCase):
         self.configure(seats=["claude", "codex"], default_guest={"claude": "gemini"})
         code, result = self.invoke(extra=("--host", "claude"))
         self.assert_refused(code, result, "runner.py seats")
+
+    def test_a_saved_guest_from_the_hosts_own_family_is_a_fresh_copy_and_says_so(self):
+        self.configure(seats=["claude"], default_guest={"claude": "claude"})
+        code, result = self.invoke(extra=("--host", "claude"))
+        self.assert_answer(code, result)
+        self.assertEqual((result["seat"], result["same_family"]), ("claude", True))
+        self.assertEqual(self.invocation_record()["guest"], "1")     # so the copy cannot call guests itself
+        code, other = self.invoke("codex", extra=("--host", "claude"))
+        self.assertEqual((code, other["same_family"]), (0, False))
+
+    def test_check_tries_every_tool_and_saves_which_ones_answer(self):
+        code, report = self.invoke(extra=("--check", "--host", "claude"))
+        self.assertEqual(code, 0)
+        self.assertEqual([report["seats"][p]["works"] for p in SEATS], [True, True, True])
+        self.assertEqual(report["suggested_default_guest"], "gemini")
+        self.assertEqual(len(report["summary"]), 3)
+        self.assertTrue(all(": working" in line for line in report["summary"]), report["summary"])
+        saved = json.loads((self.home / "config.json").read_text(encoding="utf-8"))["checked"]
+        self.assertEqual({p: saved[p]["works"] for p in SEATS}, dict.fromkeys(SEATS, True))
+
+        code, report = self.invoke(case="empty", extra=("--check", "--host", "claude"))
+        self.assertEqual(code, 0)
+        self.assertEqual([report["seats"][p]["works"] for p in SEATS], [False, False, False])
+        self.assertEqual((report["usable_guests"], report["suggested_default_guest"]), ([], None))
+        self.assertTrue(all("the test call failed" in line for line in report["summary"]), report["summary"])
+
+    def test_a_call_with_neither_a_brief_nor_check_is_refused(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = ask.main(["codex"])
+        self.assertEqual(code, 2)
+        self.assertIn("--brief", json.loads(output.getvalue())["error"])
 
     def test_locked_rounds_refuse_everything_that_widens_them(self):
         for seat, widening in (("claude", "shell"), ("gemini", "shell"), ("gemini", "project-writes"),

@@ -659,10 +659,52 @@ class RunnerTests(unittest.TestCase):
         with patch.object(runner, "cli_prefix", side_effect=runner.RunError("missing")):
             self.assertFalse(runner.probe_seat("gemini")["installed"])
 
+    def test_one_working_tool_falls_back_to_a_fresh_copy_of_the_host(self):
+        def only_claude(provider, override=None):
+            if provider != "claude":
+                raise runner.RunError("missing")
+            return [sys.executable, str(self.cli)]
+        output = io.StringIO()
+        with patch.object(runner, "cli_prefix", side_effect=only_claude), contextlib.redirect_stdout(output):
+            self.assertEqual(runner.main(["seats", "--host", "claude"]), 0)
+            report = json.loads(output.getvalue())
+            self.assertEqual((report["usable_guests"], report["suggested_default_guest"],
+                              report["same_family_fallback"], report["needs_setup"]), ([], "claude", True, True))
+            self.assertEqual(runner.main(["setup", "--host", "claude", "--default-guest", "claude"]), 0)
+            output.seek(0), output.truncate()
+            self.assertEqual(runner.main(["seats", "--host", "claude"]), 0)
+            self.assertFalse(json.loads(output.getvalue())["needs_setup"])
+        config = runner.load_config()
+        self.assertEqual((config["seats"], config["default_guest"]), (["claude"], {"claude": "claude"}))
+        roles = runner.resolve_roles("claude", config=config)
+        self.assertEqual((roles["reviewer"], roles["builder"], roles["inspector"]), ("claude", "claude", "claude"))
+        self.assertEqual(roles["same_family"], ["reviewer", "inspector"])
+
+    def test_same_family_is_only_allowed_when_the_user_saved_it(self):
+        with self.assertRaisesRegex(runner.RunError, "must be another provider"):
+            runner.resolve_roles("claude", "claude")
+        with self.assertRaisesRegex(runner.RunError, "different provider from the builder"):
+            runner.resolve_roles("claude", inspector="claude")
+        three = {"seats": ["claude", "codex", "gemini"], "default_guest": {"claude": "claude"}}
+        roles = runner.resolve_roles("claude", config=three)
+        self.assertEqual(roles["reviewer"], "claude")
+        self.assertNotEqual(roles["inspector"], "claude")      # another family is there, so it inspects
+        self.assertEqual(roles["same_family"], ["reviewer"])
+        self.assertNotIn("same_family", runner.resolve_roles("claude"))
+
+    def test_a_seat_that_failed_the_live_test_is_not_offered(self):
+        self.home.mkdir(parents=True, exist_ok=True)
+        (self.home / "config.json").write_text(json.dumps(
+            {"checked": {"gemini": {"works": False}, "codex": {"works": True}}}), encoding="utf-8")
+        code, output, _ = self.run_main("seats", "--host", "claude")
+        report = json.loads(output)
+        self.assertEqual((report["usable_guests"], report["suggested_default_guest"]), (["codex"], "codex"))
+        self.assertEqual([report["seats"][p]["works"] for p in ("gemini", "codex", "claude")], [False, True, None])
+
     def test_setup_saves_choices_per_host_and_rejects_a_bad_guest(self):
-        code, _, error = self.run_main("setup", "--host", "claude", "--default-guest", "claude")
+        code, _, error = self.run_main("setup", "--host", "claude")
         self.assertEqual(code, 1)
-        self.assertIn("other than the host", error)
+        self.assertIn("setup needs --default-guest", error)
         code, _, _ = self.run_main("setup", "--host", "claude", "--default-guest", "gemini",
                                    "--build-connectors", "on")
         self.assertEqual(code, 0)
