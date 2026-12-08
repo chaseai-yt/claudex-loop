@@ -72,6 +72,19 @@ Who sits where:
 
 An agent you name always wins over the saved default. `PLAN.md` records what to build; `PLAN-REVIEW-LOG.md` records the findings, dispositions, models, proof and remaining uncertainty.
 
+## Watch them work
+
+Say "/jury watch" and a page opens on your own machine with the whole exchange as one live chat room: the host's questions, each guest working (files read, commands run, anything refused), their answers, and the host's verdict.
+
+![The Jury room: the host, Gemini and Codex in one live timeline](assets/jury-watch.jpg)
+
+- **One room per task.** Every guest the host calls for the same task shows in the same timeline, in time order.
+- **Butt in.** Type a note in the room and the host gets it with the next result, before its next move.
+- **Stop.** One button ends the rounds that are running.
+- **Local only.** `watch.py` is one standard-library file. It serves on `127.0.0.1`, loads nothing from the network, and writes nothing except your notes.
+
+Guests still do not read each other's answers unless the host passes them on: the first opinion stays blind on purpose. The room is your view of the panel.
+
 ## What a guest can and cannot do
 
 Limits are set with each CLI's own switches, never by asking the guest to behave.
