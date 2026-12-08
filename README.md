@@ -1,75 +1,98 @@
 <div align="center">
-<img src="assets/logo.svg" alt="CLAUDEX LOOP" width="719">
 
-### Skills for working across Claude Code and Codex.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/jury-hero-dark.svg">
+  <img src="assets/jury-hero-light.svg" alt="Jury: different model families. The jury advises. You decide. Formerly Claudex Loop." width="880">
+</picture>
 
-[![Stars](https://img.shields.io/github/stars/chaseai-yt/claudex-loop?style=flat&color=e8590c)](https://github.com/chaseai-yt/claudex-loop/stargazers)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+**Bring an agent from another model family into whatever your agent is doing.**<br>
+A blind second opinion, a back and forth, a build it does while yours checks, or the full plan, review, build and cold-check loop.
+
+[![Stars](https://img.shields.io/github/stars/chaseai-yt/claudex-loop?style=flat&color=d97757)](https://github.com/chaseai-yt/claudex-loop/stargazers)
+[![Validate](https://github.com/chaseai-yt/claudex-loop/actions/workflows/validate.yml/badge.svg)](https://github.com/chaseai-yt/claudex-loop/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-4c8df6.svg)](./LICENSE)
+[![Hosts](https://img.shields.io/badge/hosts-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-10a37f.svg)](#install)
+
 </div>
 
-This repository contains separate skills for choosing a model, making a one-off handoff, and running a complete development workflow. They share a repository and plugin distribution; **Claudex Route is independent of the Claudex Loop workflow**.
+> **Claudex Loop is now Jury.** Every existing command still works: `claudex-loop`, `codex-review` and `codex-build` are aliases, and with only Claude and Codex installed the roles resolve exactly as before. What is new: Gemini through Antigravity as a third family, a quick one-off ask, and a first-use step that asks which outside agent you want by default.
 
-| Skill | Use it for | Dependencies |
-|---|---|---|
-| [`claudex-route`](skills/claudex-route/SKILL.md) | A model recommendation or one scoped handoff | Self-contained; selected CLI needed only for delegation |
-| [`claudex-loop`](skills/claudex-loop/SKILL.md) | Requirements, plan review, implementation, and final inspection | Both CLIs and Python 3.10+ |
-| [`codex-review`](skills/codex-review/SKILL.md) | Explicit Codex plan-review compatibility command | Shared `claudex-loop` skill |
-| [`codex-build`](skills/codex-build/SKILL.md) | Explicit Codex builder compatibility command | Shared `claudex-loop` skill |
+## Why another model family
 
-## Claudex Loop
+A model reviewing its own plan tends to agree with itself. A different family was trained differently and misses different things. Jury is built on three rules:
 
-Claudex Loop gives a plan an independent review before implementation, then gives the code an independent inspection. Your current conversation handles requirements and coordination; the other provider challenges the plan with concrete evidence. The host arbitrates findings, records decisions, and keeps the loop bounded.
+- **No shared blind spots.** The outside view comes from a family other than the one you are talking to.
+- **Whoever built it never grades it.** The check after a build goes to a family that did not write the code, and, with three families, one that did not plan it either.
+- **The jury advises. You decide.** Nothing is settled by vote. Guests advise. The agent you are talking to checks their claims against the real files, decides, and brings you anything that is really your call.
 
-| Start here | Requirements and plan | Plan review | Default build | Final inspection |
-|---|---|---|---|---|
-| **Claude Code** | Current Claude session | Codex | Claude | Fresh Codex session |
-| **Codex** | Current Codex session | Claude | Codex | Fresh Claude session |
+## The four levels
 
-Choose either builder with `builder=claude` or `builder=codex`. The inspector follows the builder choice and always uses the other provider. If the coordinator takes over fixes, those new edits need another independent inspection. With mixed authorship, the log records who wrote and reviewed each part.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/jury-levels-dark.svg">
+  <img src="assets/jury-levels-light.svg" alt="Four levels: Ask, Back and forth, Hand-off, Loop" width="880">
+</picture>
 
-Model choices remain configurable. Use **Claude Fable 5.1** and **GPT-6 Astra** when selected and available on your accounts, or retain each CLI's configured model. The host UI selection does not automatically change the other CLI's configuration. Requested and observed model information is recorded separately, and there is no silent model/provider fallback.
+You talk to your agent in plain words; it picks the lowest level that does the job.
 
-## Claudex Route: standalone task routing
-
-Use [`claudex-route`](skills/claudex-route/SKILL.md) when you want help choosing who should handle a task. It recommends a model and a role with a short reason: stay with the current agent, get a second opinion on a plan or implementation, investigate a blocker, or delegate a bounded task. It can perform one handoff when requested. Recommendations alone do not launch another model or authorize edits.
+| Level | You say | What happens | You are asked |
+|---|---|---|---|
+| **Ask** | "get a second opinion from Codex", "have Gemini do one too" | One guest, one round. It works without seeing your agent's answer, then the two are compared and the guest's checkable claims are verified. | Nothing |
+| **Back and forth** | "push back on its second point", "go back and forth until you agree" | More rounds in the same conversation, to a cap. A disagreement that will not settle is reported as one. | At the end, if it leads to code |
+| **Hand-off** | "have Codex build this while you do the docs" | The guest builds in a folder of its own. Your agent reads everything it made and runs the checks before anything goes into your project. | Before it lands |
+| **Loop** | "jury this feature", "claudex this plan" | Recon, the questions that matter, a locked plan, review by a guest, an optional build, a cold check. | Four times |
 
 ```text
-claudex-route: Who should handle this CSV import feature? Prioritize cost.
-claudex-route: Recommend a second opinion on this plan before we build.
-claudex-route: Pick a suitable model and have it diagnose this failing test read-only.
+have Gemini take a look at this migration plan
+get Codex's take on why this test is flaky, read-only
+have Gemini make its own version of the landing page hero, then compare
+jury this feature — plan and implement it
+jury this plan, mode=review, plan=docs/migration.md, rounds=3
 ```
 
-For example, Luna may suit a focused fixture-generation task, Sol a bounded implementation, and Astra or Fable a difficult review. These are task-fit recommendations, not a fixed ranking; available models, context, verification, and current pricing matter. Staying with your current model is a valid result. Route is a self-contained instruction skill with no Python dependency; a delegated run requires the selected CLI and account access. It does not use the full loop's approval-binding runner.
+## The Loop
 
-Claudex Route runs independently. Use **Claudex Loop** when you want repeated plan review, implementation, and independent inspection.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/jury-lineup-dark.svg">
+  <img src="assets/jury-lineup-light.svg" alt="One Loop line-up: the host plans, Gemini reviews, the host builds, Codex does the cold check" width="880">
+</picture>
 
-## The Claudex Loop workflow
+1. **Recon.** The host reads the code and docs, or researches a new project, and presents one assumptions ledger with sources.
+2. **Requirements.** It asks only the decisions that change the outcome, each with its recommendation and the cost of guessing wrong, and writes a plan with observable acceptance criteria and proof commands.
+3. **Plan review.** A guest reads the plan and the relevant code and returns a structured review: a verdict (`APPROVED`, `REVISE` or `BLOCKED`), findings with severity, evidence and a fix, what it actually covered, and its limits. The host arbitrates each finding and revises; the same reviewer re-reads. It stops at an approval or at the round cap, never at a faked agreement.
+4. **Build and inspect.** Once you authorize it, the chosen builder works from the plan. The host runs the proof checks itself, and a family that did not build inspects every changed file in a fresh session.
 
-```mermaid
-flowchart LR
-    R[Host scouts code and context] --> Q[Settle material decisions]
-    Q --> P[Write plan and acceptance checks]
-    P --> V[Other provider reviews]
-    V -- Revise --> A[Host arbitrates and updates]
-    A --> V
-    V -- Approved --> B[Authorized builder implements]
-    B --> T[Run proof checks]
-    T --> I[Other provider inspects final code]
-    I --> H[Present diff and remaining findings]
-```
+Who sits where:
 
-1. **Recon:** inspect existing code and relevant docs, or research greenfield assumptions. Present an assumptions ledger with sources.
-2. **Requirements:** resolve decisions that change the outcome. Batch independent questions, preserve user intent, and write a plan with observable acceptance criteria and proof commands.
-3. **Plan review:** the other provider reads the plan and relevant code, returns evidence-backed findings, and revisits revisions in the same session. Stop at the round budget or an explicit verdict: `APPROVED`, `REVISE`, or `BLOCKED`.
-4. **Build and inspect:** once implementation is authorized, the selected builder works from the plan. Independently run proof checks and inspect the final changes with the other provider in a fresh session.
+| Set up | Host | Plan reviewer | Default builder | Final inspector |
+|---|---|---|---|---|
+| Claude and Codex | Claude Code | Codex | Claude | Fresh Codex session |
+| Claude and Codex | Codex | Claude | Codex | Fresh Claude session |
+| All three, default guest Gemini | Claude Code | Gemini | Claude | Fresh Codex session |
+| All three, default guest Gemini | Claude Code, `builder=codex` | Gemini | Codex | Fresh Gemini session |
 
-The user controls consequential decisions and authorization. A request to review a plan does not authorize implementation. A request to plan and implement does not need redundant build approval. Commits, pushes and publication follow the user's existing instructions.
+An agent you name always wins over the saved default. `PLAN.md` records what to build; `PLAN-REVIEW-LOG.md` records the findings, dispositions, models, proof and remaining uncertainty.
 
-`PLAN.md` records what to build; `PLAN-REVIEW-LOG.md` records the findings, dispositions, models, proof and remaining uncertainty. Both paths are configurable. Detailed CLI diagnostics live in a unique directory outside the target checkout.
+## What a guest can and cannot do
+
+Limits are set with each CLI's own switches, never by asking the guest to behave.
+
+| | Read round (opinions, reviews) | Write round, standard setup (builds, own versions) | Write round, your own setup (opt-in) |
+|---|---|---|---|
+| **Files** | Reads the project. Cannot write. | Its file tools write only in the one folder it was given. | The same for its file tools; see below for its shell. |
+| **Your connectors and MCP servers** | Off. A reviewer has nothing it could send, post or change. | Off. | On, as if you had that tool open in another window. They act wherever they act. |
+| **Commits, pushes, publishing** | Never. | Never. | Never asked of a guest; those stay with your agent and what you authorized. |
+
+How hard the folder boundary is depends on the family and the setup, and each seat card says exactly what was verified live: [Claude](skills/jury/seats/claude.md), [Codex](skills/jury/seats/codex.md), [Gemini](skills/jury/seats/gemini.md).
+
+- **Codex** has the strongest boundary: its shell and file tools are sandboxed to the folder in every setup, and it can build and test inside it.
+- **Claude** is cleanly limited by its tool list in the standard setup. With your own setup turned on it follows your own permission mode, so the folder is where it works, not a wall.
+- **Gemini** through Antigravity cannot run commands as a reviewer, and can only be held to a folder outside your project, so its builds land in a staging folder and get copied in. With your own setup or a shell turned on, its shell is not held to that folder.
+
+Every result reports the setup a guest actually had and anything that could act outside its folder.
 
 ## Install
 
-Both CLIs must be installed and authenticated for the full cross-provider workflow. Python **3.10+** runs the shared adapter; no runtime pip packages or separate API keys are required. Check `codex --version`, `codex login status`, `claude --version` and `claude auth status`. See the [runtime reference](skills/claudex-loop/references/runtime.md) for tested CLI versions and permission boundaries.
+Python **3.10+** runs the two scripts; there are no pip packages and no API keys. Install and sign in to the CLIs you want at the table: at least two of `claude`, `codex` and `agy` (Antigravity).
 
 ### Claude Code plugin
 
@@ -78,13 +101,11 @@ Both CLIs must be installed and authenticated for the full cross-provider workfl
 /plugin install claudex-loop@claudex-loop
 ```
 
-Use `/claudex-loop:claudex-route` for a lightweight recommendation or one-off handoff, or `/claudex-loop:claudex-loop`, `/claudex-loop:codex-review`, or `/claudex-loop:codex-build` for the existing workflows. Enable marketplace auto-update in the plugin menu if desired.
+The plugin keeps its name, so existing installs simply update. Use `/claudex-loop:jury` for everything, or the older `/claudex-loop:claudex-loop`, `/claudex-loop:codex-review`, `/claudex-loop:codex-build` and `/claudex-loop:claudex-route`.
 
-### Codex or manual skill installation
+### Codex, Antigravity or manual installation
 
-Clone this repository and copy all skill directories together. The compatibility commands share the runtime inside `claudex-loop`; copying an alias alone is insufficient. `claudex-route` can also be installed on its own.
-
-To install **only Claudex Route**, copy `skills/claudex-route/` into `~/.agents/skills/` for Codex or `~/.claude/skills/` for Claude Code. No other skill from this repository is required. The commands below install the complete collection into both hosts.
+Clone this repository and copy all skill directories together; the aliases share the scripts inside `jury`.
 
 ```bash
 # macOS / Linux — run from this repository
@@ -100,18 +121,23 @@ Copy-Item -Recurse -Force skills\* "$env:USERPROFILE\.agents\skills\"
 Copy-Item -Recurse -Force skills\* "$env:USERPROFILE\.claude\skills\"
 ```
 
-Open a new session to pick up the skills. In Codex, invoke `$claudex-route` for routing, or `$claudex-loop` for the full workflow. In Claude Code, invoke `/claudex-route` or `/claudex-loop` after manual installation. Updates are `git pull` and re-copy. A `.codex-plugin/plugin.json` is also supplied for Codex plugin packaging; manual skill installation does not require adding a marketplace.
+Open a new session to pick up the skills: `/jury` in Claude Code, `$jury` in Codex. Updates are `git pull` and re-copy. To install **only Claudex Route**, the standalone model-routing note, copy `skills/claudex-route/` alone.
 
-### Examples
+### First use
+
+The first time it needs a default, your agent tests which of the three tools really answer and asks you two things, once: which agent to use by default for second opinions, and whether a guest that is building something should have your own setup for that tool (your connectors and MCP servers) or files only. Your answers are saved in `~/.jury/config.json`.
+
+The test sends each installed tool one tiny question. Installed is not the same as usable: a tool can be on the machine with no account, an expired login or no paid plan. A tool that fails the test is not offered as a guest. You can run it, and see or change the saved choices, yourself:
 
 ```text
-claudex this feature — plan and implement it
-claudex this plan, mode=review, plan=docs/migration.md, rounds=3
-claudex this feature, builder=codex, reviewer_model=gpt-6-astra
-claudex this feature, builder=claude, reviewer_model=claude-fable-5-1
+python skills/jury/scripts/ask.py --check --host claude
+python skills/jury/scripts/runner.py seats --host claude
+python skills/jury/scripts/runner.py setup --host claude --default-guest gemini --build-connectors off
 ```
 
-The third example starts in Claude Code; the fourth starts in Codex. The host selects the opposite reviewer automatically. `codex-review` remains an explicit Codex review command; `codex-build` remains an explicit Codex builder command. For automatic host-based routing, use `claudex-loop`.
+**Only one subscription?** It still works. When no other tool answers, the guest is a fresh copy of the tool you are already using: a new process with none of the conversation, held to the same limits as any guest. Every report says when that happened, because a copy is a second look and not an outside view; it shares the first one's blind spots.
+
+If you never answer, nothing changes from Claudex Loop: Claude and Codex, the other one reviews, builders get no connectors.
 
 ## Controls
 
@@ -120,7 +146,9 @@ The third example starts in Claude Code; the fourth starts in Codex. The host se
 | `mode` | `full` | `review` starts from an existing plan |
 | `plan` / `PLAN_FILE` | `PLAN.md` | Plan path, carried through every phase |
 | `log` / `LOG_FILE` | `PLAN-REVIEW-LOG.md` | Append-only decision log |
+| `reviewer` | saved default guest | `claude`, `codex` or `gemini`; never the host |
 | `builder` | current host | `claude` or `codex` |
+| `inspector` | a family that did not build | `claude`, `codex` or `gemini`; never the builder |
 | `reviewer_model`, `builder_model`, `inspector_model` | each CLI's configuration | Explicit per-role model override |
 | `reviewer_effort`, `builder_effort`, `inspector_effort` | each CLI's configuration | Explicit supported reasoning effort |
 | `rounds` / `MAX_ROUNDS` | `5` | Completed plan-review round cap |
@@ -132,11 +160,24 @@ The third example starts in Claude Code; the fourth starts in Codex. The host se
 
 ## What an approval means
 
-The runner validates a successful CLI turn and a structured review; an empty output file or a session-start event cannot count as approval. The approval records the plan's path and SHA256. Changing the plan invalidates it. Inspections also record the pre-build commit and a fingerprint of the inspected changes, including staged and untracked files. Later code changes need another inspection.
+The plan-bound runner validates a successful CLI turn and a structured review; an empty output file or a session-start event cannot count as approval. The approval records the plan's path and SHA-256, so changing the plan invalidates it. Inspections also record the pre-build commit and a fingerprint of the inspected changes, including staged and untracked files; later code changes need another inspection. A resumed review must come back under the same session, or its result is refused.
 
 A clean structured result does not prove the model is right. The log preserves coverage, limitations and concrete evidence. Zero findings is valid; a large number of findings is not a quality score. `BLOCKED`, execution failures and exhausted round budgets are surfaced rather than converted to approval.
 
-Codex reviews use the read-only shell sandbox. Claude reviews expose only file reading/search, with customizations disabled and no MCP tools. Codex runs also switch off user plugins, apps and MCP servers, since those act outside the shell sandbox. These boundaries differ: see [runtime details](skills/claudex-loop/references/runtime.md). Builders use bounded permissions, and delegated builds require a clean checkout. A worktree preserves unrelated work; it is not itself a security sandbox.
+The free-form runner used by Ask and Back and forth also reports a last-line `VERDICT:`, as a convenience. It is never called an approval and nothing is built on it.
+
+## What is in the box
+
+| Path | What it is |
+|---|---|
+| [`skills/jury/SKILL.md`](skills/jury/SKILL.md) | The skill: the four levels, who gets called, the one-off Ask step by step |
+| [`skills/jury/levels/`](skills/jury/levels/loop.md) | Back and forth, Hand-off, and the Loop |
+| [`skills/jury/seats/`](skills/jury/seats/gemini.md) | One card per family: limits, what a brief needs, what was verified |
+| [`skills/jury/scripts/ask.py`](skills/jury/scripts/ask.py) | Free-form runner: one brief to one guest, follow-up rounds, a folder of its own for builds |
+| [`skills/jury/scripts/runner.py`](skills/jury/scripts/runner.py) | Plan-bound runner: `review`, `build`, `inspect`, `check`, plus `seats` and `setup` |
+| [`skills/jury/references/`](skills/jury/references/runtime.md) | Commands, permission boundaries and compatibility for the plan-bound runner |
+| `skills/claudex-loop`, `codex-review`, `codex-build` | Aliases that keep the old commands working |
+| [`skills/claudex-route`](skills/claudex-route/SKILL.md) | Standalone model-routing note; no dependencies |
 
 ## Development and verification
 
@@ -146,16 +187,16 @@ python scripts/validate.py
 python -m unittest discover -s tests -v
 ```
 
-CI runs on Windows, macOS and Linux. Tests cover host routing, both result formats, resumed-session identity, malformed/empty/failed responses, timeout handling, approval invalidation, complete change manifests, and build resumption. Tests use disposable Git repositories and fake CLI processes, without model quota. Live CLI smoke-test results are recorded in [VALIDATION.md](VALIDATION.md).
+CI runs on Windows, macOS and Linux. The tests drive both runners against fake CLI processes and disposable Git repositories, without model quota: role resolution for two and three families, read-only argument construction for every seat, structured and free-form results, resumed-session identity, malformed, empty and failed responses, timeouts, approval invalidation, complete change manifests, write-folder confinement and every refusal path. Live CLI checks, including what was and was not verified for Gemini, are recorded in [VALIDATION.md](VALIDATION.md).
 
 ## History and credits
 
-This repository was previously `grill-me-codex` and `crucible`; GitHub redirects still work. The original skills remain in [legacy/](legacy/). The first reported end-to-end CRM planning run produced 55 findings over five rounds; it is an illustrative run, not a controlled benchmark of model pairings. The next step for measured defaults is comparing single-provider and cross-provider runs on the same acceptance tasks.
+This repository was previously `grill-me-codex`, `crucible` and `claudex-loop`; GitHub redirects still work, and the original interview skills remain in [legacy/](legacy/). The first reported end-to-end run of the loop produced 55 findings over five rounds; it is an illustrative run, not a controlled benchmark of model pairings.
 
 - Legacy interview skills: © [Matt Pocock](https://github.com/mattpocock/skills), MIT; see their third-party notices.
 - Codex-as-builder pattern adapted from [Peter Steinberger](https://github.com/steipete/agent-scripts).
-- Claudex Loop, cross-model review and packaging: [Chase AI](https://youtube.com/@chaseai).
+- Jury, cross-model review and packaging: [Chase AI](https://youtube.com/@chaseai).
 
-Community reports and proposed fixes from [@darian033](https://github.com/darian033), [@ujconsulting](https://github.com/ujconsulting), [@mraol08831](https://github.com/mraol08831), and [@Dwodgaming](https://github.com/Dwodgaming) informed the bidirectional update. [@tura-ai-agent](https://github.com/tura-ai-agent) contributed the pending Chinese/Japanese translations. See [community acknowledgments and PR reconciliation](ACKNOWLEDGMENTS.md) for what was incorporated, adapted, or remains open.
+Community reports and proposed fixes shaped this project; see [community acknowledgments and PR reconciliation](ACKNOWLEDGMENTS.md) for what was incorporated, adapted, or remains open.
 
 [Claude Code Masterclass and Chase AI+](https://www.skool.com/chase-ai/about) · [MIT license](LICENSE)

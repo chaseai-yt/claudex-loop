@@ -8,7 +8,7 @@
     {
       "name": "claudex-loop",
       "source": "./",
-      "description": "Standalone model routing and one-off handoffs with Claudex Route, plus the full Claudex Loop planning, build and review workflow."
+      "description": "Jury: bring an agent from another model family (Claude, Codex, or Gemini through Antigravity) into the task at hand, from a blind second opinion to the full plan, review, build and cold-check loop. Formerly Claudex Loop; the old commands still work."
     }
   ]
 }

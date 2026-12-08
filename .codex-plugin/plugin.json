@@ -1,6 +1,6 @@
 {
   "name": "claudex-loop",
-  "description": "Standalone model routing and one-off handoffs with Claudex Route, plus the full Claudex Loop planning, build and review workflow.",
+  "description": "Jury: bring an agent from another model family (Claude, Codex, or Gemini through Antigravity) into the task at hand, from a blind second opinion to the full plan, review, build and cold-check loop. Formerly Claudex Loop; the old commands still work.",
   "author": {
     "name": "Chase AI",
     "url": "https://youtube.com/@chaseai"
@@ -8,19 +8,23 @@
   "homepage": "https://github.com/chaseai-yt/claudex-loop",
   "license": "MIT",
   "keywords": [
+    "jury",
     "planning",
     "codex",
+    "gemini",
+    "antigravity",
     "cross-model",
+    "second-opinion",
     "adversarial-review",
     "skills"
   ],
-  "version": "2.1.0",
+  "version": "3.0.0",
   "skills": "./skills/",
   "repository": "https://github.com/chaseai-yt/claudex-loop",
   "interface": {
-    "displayName": "Claudex Loop",
-    "shortDescription": "Route tasks, plan, build and review across models",
-    "longDescription": "Use standalone Claudex Route to choose a model and make one scoped handoff, or Claudex Loop for the full planning, build and independent review workflow.",
+    "displayName": "Jury",
+    "shortDescription": "Bring another model family into the task",
+    "longDescription": "Ask another model family for a blind second opinion, go back and forth, hand off a build, or run the full plan, review, build and cold-check loop. Works across Claude Code, Codex and Antigravity. Formerly Claudex Loop; the old commands still work.",
     "developerName": "Chase AI",
     "category": "Productivity",
     "capabilities": [
@@ -30,7 +34,8 @@
     ],
     "websiteURL": "https://github.com/chaseai-yt/claudex-loop",
     "defaultPrompt": [
-      "Use claudex-loop to harden this plan with independent review."
+      "Use jury to get a second opinion on this from another model family.",
+      "Use jury to harden this plan with independent review."
     ]
   }
 }
