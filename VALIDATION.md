@@ -1,4 +1,4 @@
-# Validation — Council (3.0)
+# Validation — Jury (3.0)
 
 Date: 2026-12-01. Tests run in disposable fixtures; no production repository was built or modified by a live check. The record for the earlier two-provider release (2026-09-06) is in this file's history.
 

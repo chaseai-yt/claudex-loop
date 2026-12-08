@@ -1,6 +1,6 @@
 {
   "name": "claudex-loop",
-  "description": "Council: bring an agent from another model family (Claude, Codex, or Gemini through Antigravity) into the task at hand, from a blind second opinion to the full plan, review, build and cold-check loop. Formerly Claudex Loop; the old commands still work.",
+  "description": "Jury: bring an agent from another model family (Claude, Codex, or Gemini through Antigravity) into the task at hand, from a blind second opinion to the full plan, review, build and cold-check loop. Formerly Claudex Loop; the old commands still work.",
   "author": {
     "name": "Chase AI",
     "url": "https://youtube.com/@chaseai"
@@ -8,7 +8,7 @@
   "homepage": "https://github.com/chaseai-yt/claudex-loop",
   "license": "MIT",
   "keywords": [
-    "council",
+    "jury",
     "planning",
     "codex",
     "gemini",
@@ -22,7 +22,7 @@
   "skills": "./skills/",
   "repository": "https://github.com/chaseai-yt/claudex-loop",
   "interface": {
-    "displayName": "Council",
+    "displayName": "Jury",
     "shortDescription": "Bring another model family into the task",
     "longDescription": "Ask another model family for a blind second opinion, go back and forth, hand off a build, or run the full plan, review, build and cold-check loop. Works across Claude Code, Codex and Antigravity. Formerly Claudex Loop; the old commands still work.",
     "developerName": "Chase AI",
@@ -34,8 +34,8 @@
     ],
     "websiteURL": "https://github.com/chaseai-yt/claudex-loop",
     "defaultPrompt": [
-      "Use council to get a second opinion on this from another model family.",
-      "Use council to harden this plan with independent review."
+      "Use jury to get a second opinion on this from another model family.",
+      "Use jury to harden this plan with independent review."
     ]
   }
 }

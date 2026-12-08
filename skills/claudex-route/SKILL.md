@@ -61,6 +61,6 @@ Use a fresh session for the one-off handoff, a bounded timeout, and separate std
 
 Assess findings against evidence, inspect any edits, and run appropriate checks within existing authorization. Report the outcome, checks actually run, and remaining uncertainty. Distinguish the model requested from the model observed; do not invent an observed identity. If a correction is outside the requested work, recommend it without expanding scope. Finish after this handoff and host verification; further delegation follows the user's request.
 
-## When Council is installed
+## When Jury is installed
 
-If the sibling `council` skill is installed, carry out the handoff through its Ask level instead of building the CLI call by hand: [council](../council/SKILL.md) enforces read-only with each CLI's own switches, keeps the conversation so a follow-up continues it, and also reaches Gemini through Antigravity. This skill still works alone when Council is not installed.
+If the sibling `jury` skill is installed, carry out the handoff through its Ask level instead of building the CLI call by hand: [jury](../jury/SKILL.md) enforces read-only with each CLI's own switches, keeps the conversation so a follow-up continues it, and also reaches Gemini through Antigravity. This skill still works alone when Jury is not installed.

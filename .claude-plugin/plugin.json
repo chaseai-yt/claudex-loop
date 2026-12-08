@@ -1,6 +1,6 @@
 {
   "name": "claudex-loop",
-  "description": "Council: bring an agent from another model family (Claude, Codex, or Gemini through Antigravity) into the task at hand, from a blind second opinion to the full plan, review, build and cold-check loop. Formerly Claudex Loop; the old commands still work.",
+  "description": "Jury: bring an agent from another model family (Claude, Codex, or Gemini through Antigravity) into the task at hand, from a blind second opinion to the full plan, review, build and cold-check loop. Formerly Claudex Loop; the old commands still work.",
   "author": {
     "name": "Chase AI",
     "url": "https://youtube.com/@chaseai"
@@ -8,7 +8,7 @@
   "homepage": "https://github.com/chaseai-yt/claudex-loop",
   "license": "MIT",
   "keywords": [
-    "council",
+    "jury",
     "planning",
     "codex",
     "gemini",

@@ -13,7 +13,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("runner", ROOT / "skills/council/scripts/runner.py")
+SPEC = importlib.util.spec_from_file_location("runner", ROOT / "skills/jury/scripts/runner.py")
 runner = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(runner)
 SESSION = "12345678-1234-4567-8123-123456789abc"
@@ -99,12 +99,12 @@ class RunnerTests(unittest.TestCase):
         self.plan = self.root / "custom plan.md"
         self.plan.write_text("# Work order\nKeep the original until the copy is verified.\n", encoding="utf-8")
         self.artifacts = self.root / "runs"
-        # Saved first-use choices live under COUNCIL_HOME; never read the developer's own.
-        self.home = self.root / "council-home"
-        isolate = patch.dict(os.environ, {"COUNCIL_HOME": str(self.home)})
+        # Saved first-use choices live under JURY_HOME; never read the developer's own.
+        self.home = self.root / "jury-home"
+        isolate = patch.dict(os.environ, {"JURY_HOME": str(self.home)})
         isolate.start()
         self.addCleanup(isolate.stop)
-        os.environ.pop("COUNCIL_GUEST", None)  # restored by the patch above; set when a guest runs this suite
+        os.environ.pop("JURY_GUEST", None)  # restored by the patch above; set when a guest runs this suite
         self.cli = self.root / "fake_cli.py"
         self.cli.write_text(FAKE_CLI)
         self.git("init", "-q")
@@ -471,7 +471,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("outside", error)
 
-    # --- Council: a third family (Gemini through Antigravity), saved choices, connectors ---
+    # --- Jury: a third family (Gemini through Antigravity), saved choices, connectors ---
 
     def configure(self, **values):
         self.home.mkdir(parents=True, exist_ok=True)
@@ -596,7 +596,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(record["roles"]["inspector"], "codex")
 
     def test_a_guest_cannot_call_guests_and_children_are_marked(self):
-        with patch.dict(os.environ, {"COUNCIL_GUEST": "1"}):
+        with patch.dict(os.environ, {"JURY_GUEST": "1"}):
             code, record, _, error = self.invoke()
             self.assertEqual((code, record), (1, None))
             self.assertIn("guest", error)
@@ -604,12 +604,12 @@ class RunnerTests(unittest.TestCase):
         with patch.object(runner.subprocess, "Popen", wraps=runner.subprocess.Popen) as popen:
             self.invoke()
         launches = [call for call in popen.call_args_list if call.kwargs.get("stdin") == subprocess.PIPE]
-        self.assertEqual(launches[-1].kwargs["env"]["COUNCIL_GUEST"], "1")
+        self.assertEqual(launches[-1].kwargs["env"]["JURY_GUEST"], "1")
 
     def test_old_runner_path_forwards_to_the_moved_runner(self):
         stub = ROOT / "skills/claudex-loop/scripts/runner.py"
         result = subprocess.run([sys.executable, str(stub), "roles", "--host", "claude"],
-                                capture_output=True, text=True, env={**os.environ, "COUNCIL_HOME": str(self.home)})
+                                capture_output=True, text=True, env={**os.environ, "JURY_HOME": str(self.home)})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["reviewer"], "codex")
 
@@ -690,7 +690,7 @@ class RunnerTests(unittest.TestCase):
         saved = json.loads((self.home / "config.json").read_text(encoding="utf-8"))
         self.assertEqual(saved["seats"], ["claude", "codex", "gemini"])  # naming it as the guest adds it
 
-    def test_run_records_default_to_the_council_home_not_the_temp_folder(self):
+    def test_run_records_default_to_the_jury_home_not_the_temp_folder(self):
         output, error = io.StringIO(), io.StringIO()
         with patch.object(runner, "cli_prefix", return_value=[sys.executable, str(self.cli)]),              patch.dict(os.environ, {"FAKE_CASE": "ok", "FAKE_PLAN": str(self.plan)}),              contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
             code = runner.main(["review", "--host", "claude", "--repo", str(self.repo), "--plan", str(self.plan)])
@@ -727,13 +727,13 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("not signed in", error)
 
-    def test_a_relative_council_home_is_resolved_before_the_checkout_check(self):
+    def test_a_relative_jury_home_is_resolved_before_the_checkout_check(self):
         here = os.getcwd()
         os.chdir(self.repo)  # a relative path only means something from a known folder
         self.addCleanup(os.chdir, here)
-        inside = "council-home"
+        inside = "jury-home"
         output, error = io.StringIO(), io.StringIO()
-        with patch.object(runner, "cli_prefix", return_value=[sys.executable, str(self.cli)]),              patch.dict(os.environ, {"FAKE_CASE": "ok", "COUNCIL_HOME": inside}),              contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
+        with patch.object(runner, "cli_prefix", return_value=[sys.executable, str(self.cli)]),              patch.dict(os.environ, {"FAKE_CASE": "ok", "JURY_HOME": inside}),              contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
             code = runner.main(["review", "--host", "claude", "--repo", str(self.repo), "--plan", str(self.plan)])
         self.assertEqual(code, 1)
         self.assertIn("outside", error.getvalue())

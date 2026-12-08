@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("ask", ROOT / "skills/council/scripts/ask.py")
+SPEC = importlib.util.spec_from_file_location("ask", ROOT / "skills/jury/scripts/ask.py")
 ask = importlib.util.module_from_spec(SPEC)
 with patch.object(sys, "path", sys.path.copy()):
     SPEC.loader.exec_module(ask)
@@ -54,7 +54,7 @@ codex = argv[:1] == ['exec']
 gemini = '--output-format' in argv and argv[argv.index('--output-format') + 1] == 'stream-json'
 invocation.write_text(json.dumps({
     'argv': argv, 'cwd': os.getcwd(), 'brief': None if gemini else sys.stdin.read(),
-    'guest': os.environ.get('COUNCIL_GUEST'),
+    'guest': os.environ.get('JURY_GUEST'),
 }), encoding='utf-8')
 case = os.environ['FAKE_CASE']
 if case == 'timeout':
@@ -111,14 +111,14 @@ if case == 'exit':
 
 class AskTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="council ask test ")
+        self.temp = tempfile.TemporaryDirectory(prefix="jury ask test ")
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
         self.project = self.root / "read project"
         self.project.mkdir()
         self.brief = self.root / "work order.md"
         self.brief.write_text(BRIEF, encoding="utf-8")
-        self.home = self.root / "council home"
+        self.home = self.root / "jury home"
         self.home.mkdir()
         self.codex_home = self.root / "codex home"
         self.codex_home.mkdir()
@@ -130,11 +130,11 @@ class AskTests(unittest.TestCase):
         patches = contextlib.ExitStack()
         self.addCleanup(patches.close)
         patches.enter_context(patch.dict(os.environ, {
-            "COUNCIL_HOME": str(self.home), "CODEX_HOME": str(self.codex_home),
+            "JURY_HOME": str(self.home), "CODEX_HOME": str(self.codex_home),
             "CLAUDE_CONFIG_DIR": str(self.root / "claude home"), "FAKE_MCP": "[]",
             "FAKE_INVOCATION": str(self.invocation), "FAKE_SESSION": SESSION, "FAKE_ANSWER": ANSWER,
         }))
-        os.environ.pop("COUNCIL_GUEST", None)
+        os.environ.pop("JURY_GUEST", None)
         patches.enter_context(patch.object(Path, "home", return_value=self.root / "user home"))
         patches.enter_context(patch.object(ask, "gemini_trusted_workspaces", return_value=[]))
         patches.enter_context(patch.object(ask, "seat_command", wraps=ask.seat_command))
@@ -397,7 +397,7 @@ class AskTests(unittest.TestCase):
         kill.assert_not_called()
 
     def test_guest_refused_before_launch(self):
-        with patch.dict(os.environ, {"COUNCIL_GUEST": "1"}):
+        with patch.dict(os.environ, {"JURY_GUEST": "1"}):
             code, result = self.invoke("codex")
         self.assert_refused(code, result, "a guest does not call other agents")
 

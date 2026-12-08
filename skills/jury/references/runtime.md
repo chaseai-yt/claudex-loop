@@ -18,7 +18,7 @@ python RUNNER review --host codex --repo PROJECT --plan docs/implementation.md
 python RUNNER review --host claude --reviewer gemini --repo PROJECT --plan docs/implementation.md
 ```
 
-Three providers exist: `claude`, `codex` and `gemini` (the Antigravity CLI, `agy`). `seats` reports which are installed and signed in and what is saved; `setup` saves the user's default guest per host and whether builders get connectors, in `~/.council/config.json` (move the folder with `COUNCIL_HOME`). With nothing saved, roles resolve exactly as they did with two providers. The reviewer is `--reviewer`, else the saved default guest, else the other one of Claude and Codex, and never the host. The inspector is `--inspector`, else a set-up seat that did not build, preferring one that neither planned nor reviewed, and never the builder.
+Three providers exist: `claude`, `codex` and `gemini` (the Antigravity CLI, `agy`). `seats` reports which are installed and signed in and what is saved; `setup` saves the user's default guest per host and whether builders get connectors, in `~/.jury/config.json` (move the folder with `JURY_HOME`). With nothing saved, roles resolve exactly as they did with two providers. The reviewer is `--reviewer`, else the saved default guest, else the other one of Claude and Codex, and never the host. The inspector is `--inspector`, else a set-up seat that did not build, preferring one that neither planned nor reviewed, and never the builder.
 
 For an explicit model choice, add e.g. `--model gpt-6-astra --effort high` to a Codex call, or `--model claude-fable-5-1` to a Claude call. Omit these to use CLI configuration. Repeat explicit model/effort choices when resuming; the runner refuses mismatches. No global configuration is changed.
 
@@ -26,7 +26,7 @@ For `build`, `--provider` must match the resolved builder. Select a different bu
 
 If PATH resolves to an older CLI than the host app uses, pass `--cli ABSOLUTE_EXECUTABLE_PATH` after verifying that binary's version. Do not guess an app installation path or silently rewrite global PATH. On Windows, the runner launches recognized npm CLI entry points through Node directly instead of sending arguments through a batch shell.
 
-Each call prints its unique artifact directory immediately before launch. It contains `prompt.txt`, `command.json`, `stdout.txt`, `stderr.txt` and `result.json`. Persist it using `--artifacts PATH` outside the target checkout if needed; the default is a private directory under `~/.council/runs/`, not the temp folder, because a Codex build can write to temp and approvals live in these records. Do not use a shared fixed verdict filename. Do not commit diagnostics: they may include private code or plans.
+Each call prints its unique artifact directory immediately before launch. It contains `prompt.txt`, `command.json`, `stdout.txt`, `stderr.txt` and `result.json`. Persist it using `--artifacts PATH` outside the target checkout if needed; the default is a private directory under `~/.jury/runs/`, not the temp folder, because a Codex build can write to temp and approvals live in these records. Do not use a shared fixed verdict filename. Do not commit diagnostics: they may include private code or plans.
 
 After completion, read `result.json`; inspect diagnostics on failure. An exit code of zero means a valid completed turn, **not APPROVED**: the verdict may be REVISE or BLOCKED. Never infer success from the existence of an output file or a session-start event. Do not reuse the last successful result after a failed newer round.
 

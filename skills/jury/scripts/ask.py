@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Council: send one brief to one outside agent and save what comes back. Python 3.10+.
+"""Jury: send one brief to one outside agent and save what comes back. Python 3.10+.
 
     python ask.py <seat> --brief brief.md [options]      first round (starts a conversation)
     python ask.py --run-dir <folder> --brief next.md     next round (same conversation)
@@ -67,7 +67,7 @@ class Fail(Exception):
 
 
 CONFIG = {}     # saved first-use choices, loaded in main()
-council_home = plan_runner.council_home
+jury_home = plan_runner.jury_home
 load_config = plan_runner.load_config
 
 
@@ -148,7 +148,7 @@ def run(cmd, cwd, stdin_path, events_path, stderr_path, timeout):
     """Run cmd with stdout/stderr going to files. Returns (exit_code, problem, seconds)."""
     t0 = time.time()
     kw = {} if WINDOWS else {"start_new_session": True}
-    kw["env"] = {**os.environ, "COUNCIL_GUEST": "1"}   # stops this runner being started from inside a guest
+    kw["env"] = {**os.environ, "JURY_GUEST": "1"}   # stops this runner being started from inside a guest
     # The brief is given as a file handle, not written through a pipe, so a child that never
     # reads its input cannot block us before the timeout starts counting.
     stdin = open(stdin_path, "rb") if stdin_path else subprocess.DEVNULL
@@ -675,7 +675,7 @@ def work(a):
             raise Fail("name a seat (codex, gemini or claude), or pass --host to use the saved default guest; "
                        "`runner.py seats` shows what is installed and saved")
         now = datetime.now()
-        run_dir = (council_home() / "runs" / now.strftime("%Y%m%d") /
+        run_dir = (jury_home() / "runs" / now.strftime("%Y%m%d") /
                    f"{now.strftime('%H%M%S')}-{seat_new}-{slug(a.label or brief_src.stem)}-{secrets.token_hex(2)}")
     run_dir.mkdir(parents=True, exist_ok=True)
 
@@ -721,7 +721,7 @@ def work(a):
                        f"(it accepts: {', '.join(sorted(ALLOW[seat])) or 'nothing'})")
         if (a.locked or a.own) and not a.write:
             raise Fail("--locked and --own only apply to a write round; a read round is always locked down")
-        # COUNCIL-01: nothing that widens a round goes with --locked.
+        # JURY-01: nothing that widens a round goes with --locked.
         widening = [x for x in a.allow if x in ("shell", "project-writes", "images", "web")]
         if a.locked and widening:
             raise Fail(f"--locked and --allow {', '.join(widening)} are opposites; pass one")
@@ -738,7 +738,7 @@ def work(a):
         if automatic:
             # A folder outside every project: safe for any seat, and the only confined choice for gemini.
             write = meta.get("auto_write_dir") or str(
-                council_home() / "out" /
+                jury_home() / "out" /
                 f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{seat}-{slug(a.label or brief_src.stem)}-{secrets.token_hex(2)}")
         elif a.write:
             write = a.write
@@ -892,8 +892,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     CONFIG = load_config()
 
-    if os.environ.get("COUNCIL_GUEST"):
-        print(json.dumps({"ok": False, "error": "this agent was itself called as a council guest, and a guest "
+    if os.environ.get("JURY_GUEST"):
+        print(json.dumps({"ok": False, "error": "this agent was itself called as a jury guest, and a guest "
                                                 "does not call other agents. Answer the brief yourself."}))
         return 2
     try:

@@ -1,9 +1,9 @@
 ---
-name: council
-description: "Bring an agent from another model family (OpenAI Codex, Gemini through Antigravity, or Claude) into the task at hand: a blind second opinion, a back and forth, a build it does while the host checks, or the full plan, review, build and cold-check loop. Works from Claude Code, Codex or Antigravity. Use for \"get a second opinion from Codex\", \"have Gemini take a look\", \"ask another model\", \"have Gemini do one too\", \"go back and forth with Codex on this\", \"have Codex build this\", \"ask both\", \"council this\", \"/council\", \"/council loop\", and the legacy \"claudex this\" and \"/claudex-loop\". Not for a subagent of the host's own model, and not for trivial edits."
+name: jury
+description: "Bring an agent from another model family (OpenAI Codex, Gemini through Antigravity, or Claude) into the task at hand: a blind second opinion, a back and forth, a build it does while the host checks, or the full plan, review, build and cold-check loop. Works from Claude Code, Codex or Antigravity. Use for \"get a second opinion from Codex\", \"have Gemini take a look\", \"ask another model\", \"have Gemini do one too\", \"go back and forth with Codex on this\", \"have Codex build this\", \"ask both\", \"jury this\", \"/jury\", \"/jury loop\", and the legacy \"claudex this\" and \"/claudex-loop\". Not for a subagent of the host's own model, and not for trivial edits."
 ---
 
-# Council
+# Jury
 
 You are the **host**: the agent the user is talking to. A **guest** is an agent from a different model family that you call through its command line. A different family does not share your blind spots, which is the whole point. This skill is how you bring a guest into the work, from one question up to a full plan, review, build and check loop.
 
@@ -49,9 +49,9 @@ Start at the lowest level that does the job. Each level can turn into the next i
 | **Ask** (the default) | "have Gemini take a look", "get Codex's take", "have Gemini do one too" | One guest, one round. It works without seeing your answer while you do your own, then you compare. | Nothing |
 | **Back and forth** | "push back on its second point", "go back and forth until you agree", "have Codex tear this plan apart" | More rounds in the same conversation, up to a cap. See [levels/back-and-forth.md](levels/back-and-forth.md). | Sign-off at the end if it leads to code |
 | **Hand-off** | "have Codex build this", "have Gemini build the scene while you do the app" | The guest makes things in a folder of its own and you check the result before anything goes into the project. See [levels/hand-off.md](levels/hand-off.md). | Before a guest may write into the project itself, and before its work is put into the project |
-| **Loop** | "/council loop", "council this feature", "claudex this" | Recon, questions for the user, a locked plan, review by a guest, an optional build, a check by a family that did not build it. See [levels/loop.md](levels/loop.md). | Four points, listed in that file |
+| **Loop** | "/jury loop", "jury this feature", "claudex this" | Recon, questions for the user, a locked plan, review by a guest, an optional build, a check by a family that did not build it. See [levels/loop.md](levels/loop.md). | Four points, listed in that file |
 
-Typed forms are few on purpose: `/council` alone means "recommend who to bring in and at what level" and waits for a yes; `/council <seat>` is an Ask of that seat; `/council loop` starts the Loop; `rounds=N` sets a cap. Everything else is plain words.
+Typed forms are few on purpose: `/jury` alone means "recommend who to bring in and at what level" and waits for a yes; `/jury <seat>` is an Ask of that seat; `/jury loop` starts the Loop; `rounds=N` sets a cap. Everything else is plain words.
 
 ## Who gets called
 
@@ -100,7 +100,7 @@ Typed forms are few on purpose: `/council` alone means "recommend who to bring i
    - `can_continue` says whether a follow-up round is possible. `warning` is something to read and usually pass on, such as tool calls the guest was refused, or a guest that may not remember earlier rounds.
    - In a write round, `writable_area` is where the guest's file tools could really write; check it is what you intended. `beyond_write_folder` lists anything that could act outside that area, and `note` says so in words.
 
-   Run folders go under `~/.council/runs/` by default; pass `--run-dir` (a new or empty folder) to keep one somewhere the user can open it. A run folder and a write folder must never overlap; the script refuses it.
+   Run folders go under `~/.jury/runs/` by default; pass `--run-dir` (a new or empty folder) to keep one somewhere the user can open it. A run folder and a write folder must never overlap; the script refuses it.
 
 5. **Do your own take while it runs.** Finish it before you read the guest's answer, so yours is not shaped by theirs either. Do not edit the files a reviewer is reading while it reads them.
 

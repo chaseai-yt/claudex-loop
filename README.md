@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/council-hero-dark.svg">
-  <img src="assets/council-hero-light.svg" alt="Council: different model families, no votes, one host decides. Formerly Claudex Loop." width="880">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/jury-hero-dark.svg">
+  <img src="assets/jury-hero-light.svg" alt="Jury: different model families. The jury advises. You decide. Formerly Claudex Loop." width="880">
 </picture>
 
 **Bring an agent from another model family into whatever your agent is doing.**<br>
@@ -15,21 +15,21 @@ A blind second opinion, a back and forth, a build it does while yours checks, or
 
 </div>
 
-> **Claudex Loop is now Council.** Every existing command still works: `claudex-loop`, `codex-review` and `codex-build` are aliases, and with only Claude and Codex installed the roles resolve exactly as before. What is new: Gemini through Antigravity as a third family, a quick one-off ask, and a first-use step that asks which outside agent you want by default.
+> **Claudex Loop is now Jury.** Every existing command still works: `claudex-loop`, `codex-review` and `codex-build` are aliases, and with only Claude and Codex installed the roles resolve exactly as before. What is new: Gemini through Antigravity as a third family, a quick one-off ask, and a first-use step that asks which outside agent you want by default.
 
 ## Why another model family
 
-A model reviewing its own plan tends to agree with itself. A different family was trained differently and misses different things. Council is built on three rules:
+A model reviewing its own plan tends to agree with itself. A different family was trained differently and misses different things. Jury is built on three rules:
 
 - **No shared blind spots.** The outside view comes from a family other than the one you are talking to.
 - **Whoever built it never grades it.** The check after a build goes to a family that did not write the code, and, with three families, one that did not plan it either.
-- **No votes. One host decides.** Guests advise. The agent you are talking to checks their claims against the real files, decides, and brings you anything that is really your call.
+- **The jury advises. You decide.** Nothing is settled by vote. Guests advise. The agent you are talking to checks their claims against the real files, decides, and brings you anything that is really your call.
 
 ## The four levels
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/council-levels-dark.svg">
-  <img src="assets/council-levels-light.svg" alt="Four levels: Ask, Back and forth, Hand-off, Loop" width="880">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/jury-levels-dark.svg">
+  <img src="assets/jury-levels-light.svg" alt="Four levels: Ask, Back and forth, Hand-off, Loop" width="880">
 </picture>
 
 You talk to your agent in plain words; it picks the lowest level that does the job.
@@ -39,21 +39,21 @@ You talk to your agent in plain words; it picks the lowest level that does the j
 | **Ask** | "get a second opinion from Codex", "have Gemini do one too" | One guest, one round. It works without seeing your agent's answer, then the two are compared and the guest's checkable claims are verified. | Nothing |
 | **Back and forth** | "push back on its second point", "go back and forth until you agree" | More rounds in the same conversation, to a cap. A disagreement that will not settle is reported as one. | At the end, if it leads to code |
 | **Hand-off** | "have Codex build this while you do the docs" | The guest builds in a folder of its own. Your agent reads everything it made and runs the checks before anything goes into your project. | Before it lands |
-| **Loop** | "council this feature", "claudex this plan" | Recon, the questions that matter, a locked plan, review by a guest, an optional build, a cold check. | Four times |
+| **Loop** | "jury this feature", "claudex this plan" | Recon, the questions that matter, a locked plan, review by a guest, an optional build, a cold check. | Four times |
 
 ```text
 have Gemini take a look at this migration plan
 get Codex's take on why this test is flaky, read-only
 have Gemini make its own version of the landing page hero, then compare
-council this feature — plan and implement it
-council this plan, mode=review, plan=docs/migration.md, rounds=3
+jury this feature — plan and implement it
+jury this plan, mode=review, plan=docs/migration.md, rounds=3
 ```
 
 ## The Loop
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/council-lineup-dark.svg">
-  <img src="assets/council-lineup-light.svg" alt="One Loop line-up: the host plans, Gemini reviews, the host builds, Codex does the cold check" width="880">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/jury-lineup-dark.svg">
+  <img src="assets/jury-lineup-light.svg" alt="One Loop line-up: the host plans, Gemini reviews, the host builds, Codex does the cold check" width="880">
 </picture>
 
 1. **Recon.** The host reads the code and docs, or researches a new project, and presents one assumptions ledger with sources.
@@ -82,7 +82,7 @@ Limits are set with each CLI's own switches, never by asking the guest to behave
 | **Your connectors and MCP servers** | Off. A reviewer has nothing it could send, post or change. | Off. | On, as if you had that tool open in another window. They act wherever they act. |
 | **Commits, pushes, publishing** | Never. | Never. | Never asked of a guest; those stay with your agent and what you authorized. |
 
-How hard the folder boundary is depends on the family and the setup, and each seat card says exactly what was verified live: [Claude](skills/council/seats/claude.md), [Codex](skills/council/seats/codex.md), [Gemini](skills/council/seats/gemini.md).
+How hard the folder boundary is depends on the family and the setup, and each seat card says exactly what was verified live: [Claude](skills/jury/seats/claude.md), [Codex](skills/jury/seats/codex.md), [Gemini](skills/jury/seats/gemini.md).
 
 - **Codex** has the strongest boundary: its shell and file tools are sandboxed to the folder in every setup, and it can build and test inside it.
 - **Claude** is cleanly limited by its tool list in the standard setup. With your own setup turned on it follows your own permission mode, so the folder is where it works, not a wall.
@@ -101,11 +101,11 @@ Python **3.10+** runs the two scripts; there are no pip packages and no API keys
 /plugin install claudex-loop@claudex-loop
 ```
 
-The plugin keeps its name, so existing installs simply update. Use `/claudex-loop:council` for everything, or the older `/claudex-loop:claudex-loop`, `/claudex-loop:codex-review`, `/claudex-loop:codex-build` and `/claudex-loop:claudex-route`.
+The plugin keeps its name, so existing installs simply update. Use `/claudex-loop:jury` for everything, or the older `/claudex-loop:claudex-loop`, `/claudex-loop:codex-review`, `/claudex-loop:codex-build` and `/claudex-loop:claudex-route`.
 
 ### Codex, Antigravity or manual installation
 
-Clone this repository and copy all skill directories together; the aliases share the scripts inside `council`.
+Clone this repository and copy all skill directories together; the aliases share the scripts inside `jury`.
 
 ```bash
 # macOS / Linux — run from this repository
@@ -121,15 +121,15 @@ Copy-Item -Recurse -Force skills\* "$env:USERPROFILE\.agents\skills\"
 Copy-Item -Recurse -Force skills\* "$env:USERPROFILE\.claude\skills\"
 ```
 
-Open a new session to pick up the skills: `/council` in Claude Code, `$council` in Codex. Updates are `git pull` and re-copy. To install **only Claudex Route**, the standalone model-routing note, copy `skills/claudex-route/` alone.
+Open a new session to pick up the skills: `/jury` in Claude Code, `$jury` in Codex. Updates are `git pull` and re-copy. To install **only Claudex Route**, the standalone model-routing note, copy `skills/claudex-route/` alone.
 
 ### First use
 
-The first time it needs a default, your agent checks which CLIs are installed and signed in and asks you two things, once: which outside agent to use by default, and whether a guest that is building something should have your own setup for that tool (your connectors and MCP servers) or files only. Your answers are saved in `~/.council/config.json`. You can see or change them yourself:
+The first time it needs a default, your agent checks which CLIs are installed and signed in and asks you two things, once: which outside agent to use by default, and whether a guest that is building something should have your own setup for that tool (your connectors and MCP servers) or files only. Your answers are saved in `~/.jury/config.json`. You can see or change them yourself:
 
 ```text
-python skills/council/scripts/runner.py seats --host claude
-python skills/council/scripts/runner.py setup --host claude --default-guest gemini --build-connectors off
+python skills/jury/scripts/runner.py seats --host claude
+python skills/jury/scripts/runner.py setup --host claude --default-guest gemini --build-connectors off
 ```
 
 If you never answer, nothing changes from Claudex Loop: Claude and Codex, the other one reviews, builders get no connectors.
@@ -165,12 +165,12 @@ The free-form runner used by Ask and Back and forth also reports a last-line `VE
 
 | Path | What it is |
 |---|---|
-| [`skills/council/SKILL.md`](skills/council/SKILL.md) | The skill: the four levels, who gets called, the one-off Ask step by step |
-| [`skills/council/levels/`](skills/council/levels/loop.md) | Back and forth, Hand-off, and the Loop |
-| [`skills/council/seats/`](skills/council/seats/gemini.md) | One card per family: limits, what a brief needs, what was verified |
-| [`skills/council/scripts/ask.py`](skills/council/scripts/ask.py) | Free-form runner: one brief to one guest, follow-up rounds, a folder of its own for builds |
-| [`skills/council/scripts/runner.py`](skills/council/scripts/runner.py) | Plan-bound runner: `review`, `build`, `inspect`, `check`, plus `seats` and `setup` |
-| [`skills/council/references/`](skills/council/references/runtime.md) | Commands, permission boundaries and compatibility for the plan-bound runner |
+| [`skills/jury/SKILL.md`](skills/jury/SKILL.md) | The skill: the four levels, who gets called, the one-off Ask step by step |
+| [`skills/jury/levels/`](skills/jury/levels/loop.md) | Back and forth, Hand-off, and the Loop |
+| [`skills/jury/seats/`](skills/jury/seats/gemini.md) | One card per family: limits, what a brief needs, what was verified |
+| [`skills/jury/scripts/ask.py`](skills/jury/scripts/ask.py) | Free-form runner: one brief to one guest, follow-up rounds, a folder of its own for builds |
+| [`skills/jury/scripts/runner.py`](skills/jury/scripts/runner.py) | Plan-bound runner: `review`, `build`, `inspect`, `check`, plus `seats` and `setup` |
+| [`skills/jury/references/`](skills/jury/references/runtime.md) | Commands, permission boundaries and compatibility for the plan-bound runner |
 | `skills/claudex-loop`, `codex-review`, `codex-build` | Aliases that keep the old commands working |
 | [`skills/claudex-route`](skills/claudex-route/SKILL.md) | Standalone model-routing note; no dependencies |
 
@@ -190,7 +190,7 @@ This repository was previously `grill-me-codex`, `crucible` and `claudex-loop`; 
 
 - Legacy interview skills: © [Matt Pocock](https://github.com/mattpocock/skills), MIT; see their third-party notices.
 - Codex-as-builder pattern adapted from [Peter Steinberger](https://github.com/steipete/agent-scripts).
-- Council, cross-model review and packaging: [Chase AI](https://youtube.com/@chaseai).
+- Jury, cross-model review and packaging: [Chase AI](https://youtube.com/@chaseai).
 
 Community reports and proposed fixes shaped this project; see [community acknowledgments and PR reconciliation](ACKNOWLEDGMENTS.md) for what was incorporated, adapted, or remains open.
 

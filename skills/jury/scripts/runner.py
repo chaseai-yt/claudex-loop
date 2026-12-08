@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small, standard-library CLI adapter for Council (formerly claudex-loop). Python 3.10+.
+"""Small, standard-library CLI adapter for Jury (formerly claudex-loop). Python 3.10+.
 
 One CLI turn that is bound to a plan file: review, build, inspect, check. Free-form
 questions and hand-offs into a folder of the guest's own go through ask.py instead.
@@ -55,14 +55,14 @@ def save(path: Path, value) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def council_home() -> Path:
-    return Path(os.environ.get("COUNCIL_HOME") or Path.home() / ".council")
+def jury_home() -> Path:
+    return Path(os.environ.get("JURY_HOME") or Path.home() / ".jury")
 
 
 def load_config() -> dict:
     """Saved first-use choices. A missing or unreadable file means "nothing saved"."""
     try:
-        value = json.loads((council_home() / "config.json").read_text(encoding="utf-8"))
+        value = json.loads((jury_home() / "config.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return value if isinstance(value, dict) else {}
@@ -325,9 +325,9 @@ def execute(argv: list[str], prompt: str, repo: Path, run_dir: Path, timeout: in
     with (run_dir / "stdout.txt").open("wb") as out, (run_dir / "stderr.txt").open("wb") as err:
         options = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
-        # COUNCIL_GUEST tells a guest's own copy of these scripts not to call further guests.
+        # JURY_GUEST tells a guest's own copy of these scripts not to call further guests.
         with subprocess.Popen(argv, cwd=repo, stdin=subprocess.PIPE, stdout=out, stderr=err,
-                              env={**os.environ, "COUNCIL_GUEST": "1"}, **options) as proc:
+                              env={**os.environ, "JURY_GUEST": "1"}, **options) as proc:
             try:
                 proc.communicate(prompt.encode("utf-8"), timeout=timeout)
             except (subprocess.TimeoutExpired, KeyboardInterrupt) as exc:
@@ -544,7 +544,7 @@ def run(args) -> int:
         if not args.proof:
             raise RunError("Build requires --proof with the agreed verification command.")
     # Not the temp folder: a Codex build can write there, and approvals live in these records.
-    root = (Path(args.artifacts) if args.artifacts else council_home() / "runs").resolve()
+    root = (Path(args.artifacts) if args.artifacts else jury_home() / "runs").resolve()
     if root == repo or repo in root.parents:
         raise RunError("Keep run artifacts outside the target checkout so they do not contaminate its diff.")
     root.mkdir(parents=True, exist_ok=True)
@@ -667,7 +667,7 @@ def seats_report(host: str | None) -> dict:
     usable = [p for p in GUEST_PREFERENCE if p != host and seats[p]["installed"]
               and seats[p]["signed_in"] is not False]
     saved = saved_guest(config, host)
-    return {"seats": seats, "config_path": str(council_home() / "config.json"), "config": config,
+    return {"seats": seats, "config_path": str(jury_home() / "config.json"), "config": config,
             "needs_setup": bool(host) and saved not in usable,
             "suggested_default_guest": usable[0] if host and usable else None,
             "usable_guests": usable if host else None}
@@ -705,7 +705,7 @@ def save_setup(args) -> dict:
     if args.build_connectors:
         config["build_connectors"] = args.build_connectors == "on"
     config.setdefault("build_connectors", False)
-    home = council_home()
+    home = jury_home()
     home.mkdir(parents=True, exist_ok=True)
     temp = home / f"config.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp"
     save(temp, config)
@@ -751,8 +751,8 @@ def main(argv=None) -> int:
             return 0
         if not args.host:
             raise RunError("--host is required: the provider the user is actually talking to.")
-        if os.environ.get("COUNCIL_GUEST") and args.mode in ("review", "build", "inspect"):
-            raise RunError("This agent was itself called as a Council guest, and a guest does not call "
+        if os.environ.get("JURY_GUEST") and args.mode in ("review", "build", "inspect"):
+            raise RunError("This agent was itself called as a Jury guest, and a guest does not call "
                            "other agents. Do the task yourself.")
         if args.mode == "setup":
             print(json.dumps(save_setup(args), indent=2))

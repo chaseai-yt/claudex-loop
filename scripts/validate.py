@@ -43,7 +43,7 @@ def validate(root=ROOT):
     marketplace = json.loads((root / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
     if marketplace["plugins"][0]["name"] != "claudex-loop":
         errors.append("Claude marketplace plugin name mismatch")
-    for script in ("skills/council/scripts/runner.py", "skills/council/scripts/ask.py",
+    for script in ("skills/jury/scripts/runner.py", "skills/jury/scripts/ask.py",
                    "skills/claudex-loop/scripts/runner.py"):
         if not (root / script).is_file():
             errors.append(f"Missing script: {script}")

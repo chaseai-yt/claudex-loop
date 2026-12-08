@@ -1,6 +1,6 @@
 # Build and final inspection
 
-Resolve the shared runner from the installed council skill. Keep the spec and run artifacts available to every seat that takes part. Preserve user-selected toolchains and carry exact acceptance criteria and proof commands into the build.
+Resolve the shared runner from the installed jury skill. Keep the spec and run artifacts available to every seat that takes part. Preserve user-selected toolchains and carry exact acceptance criteria and proof commands into the build.
 
 ## Preparation
 
