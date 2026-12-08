@@ -383,14 +383,19 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
+        # Read what was sent before answering, even to refuse: closing with it unread resets the connection.
+        try:
+            length = max(0, int(self.headers.get("Content-Length") or 0))
+        except ValueError:
+            length = 0
+        raw = self.rfile.read(min(length, 200_000))
         origin = self.headers.get("Origin")
         if not self.local() or (origin and urlparse(origin).hostname not in ("127.0.0.1", "localhost")):
             return self.send(403, {"error": "local only"})
         if not secrets.compare_digest(self.headers.get("X-Jury-Token") or "", TOKEN):
             return self.send(403, {"error": "bad token"})
         try:
-            length = int(self.headers.get("Content-Length") or 0)
-            body = json.loads(self.rfile.read(min(length, 200_000)) or b"{}")
+            body = json.loads(raw or b"{}")
         except ValueError:
             return self.send(400, {"error": "bad request"})
         if not isinstance(body, dict):

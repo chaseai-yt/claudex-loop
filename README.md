@@ -138,12 +138,17 @@ Open a new session to pick up the skills: `/jury` in Claude Code, `$jury` in Cod
 
 ### First use
 
-The first time it needs a default, your agent checks which CLIs are installed and signed in and asks you two things, once: which outside agent to use by default, and whether a guest that is building something should have your own setup for that tool (your connectors and MCP servers) or files only. Your answers are saved in `~/.jury/config.json`. You can see or change them yourself:
+The first time it needs a default, your agent tests which of the three tools really answer and asks you two things, once: which agent to use by default for second opinions, and whether a guest that is building something should have your own setup for that tool (your connectors and MCP servers) or files only. Your answers are saved in `~/.jury/config.json`.
+
+The test sends each installed tool one tiny question. Installed is not the same as usable: a tool can be on the machine with no account, an expired login or no paid plan. A tool that fails the test is not offered as a guest. You can run it, and see or change the saved choices, yourself:
 
 ```text
+python skills/jury/scripts/ask.py --check --host claude
 python skills/jury/scripts/runner.py seats --host claude
 python skills/jury/scripts/runner.py setup --host claude --default-guest gemini --build-connectors off
 ```
+
+**Only one subscription?** It still works. When no other tool answers, the guest is a fresh copy of the tool you are already using: a new process with none of the conversation, held to the same limits as any guest. Every report says when that happened, because a copy is a second look and not an outside view; it shares the first one's blind spots.
 
 If you never answer, nothing changes from Claudex Loop: Claude and Codex, the other one reviews, builders get no connectors.
 

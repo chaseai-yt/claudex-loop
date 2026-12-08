@@ -1,6 +1,6 @@
 ---
 name: jury
-description: "Bring an agent from another model family (OpenAI Codex, Gemini through Antigravity, or Claude) into the task at hand: a blind second opinion, a back and forth, a build it does while the host checks, or the full plan, review, build and cold-check loop. Works from Claude Code, Codex or Antigravity. Use for \"get a second opinion from Codex\", \"have Gemini take a look\", \"ask another model\", \"have Gemini do one too\", \"go back and forth with Codex on this\", \"have Codex build this\", \"ask both\", \"jury this\", \"/jury\", \"/jury loop\", and the legacy \"claudex this\" and \"/claudex-loop\". Not for a subagent of the host's own model, and not for trivial edits."
+description: "Bring an agent from another model family (OpenAI Codex, Gemini through Antigravity, or Claude) into the task at hand: a blind second opinion, a back and forth, a build it does while the host checks, or the full plan, review, build and cold-check loop. Works from Claude Code, Codex or Antigravity. Use for \"get a second opinion from Codex\", \"have Gemini take a look\", \"ask another model\", \"have Gemini do one too\", \"go back and forth with Codex on this\", \"have Codex build this\", \"ask both\", \"jury this\", \"/jury\", \"/jury loop\", and the legacy \"claudex this\" and \"/claudex-loop\". With only one tool installed, the guest is a fresh copy of the same one. Not for trivial edits."
 ---
 
 # Jury
@@ -27,18 +27,31 @@ Know which one you are from your own runtime, not from what is installed: `host=
 python SCRIPTS/runner.py seats --host <host>
 ```
 
-It reports which of the three CLIs are installed and look signed in, and what the user has already chosen. If `needs_setup` is true, ask the user two things, once, in one message:
+It reports which of the three CLIs are installed and look signed in, and what the user has already chosen. If `needs_setup` is true, do the first-use setup, once:
 
-1. **Which outside agent to use by default.** List `usable_guests` and recommend `suggested_default_guest`.
-2. **Whether a guest that is building something should have their own setup for that tool** (their connectors, MCP servers and skills, as if they had it open in another window), or files only. Say plainly what each means: with it on, an unattended guest can act through those connectors; with it off, a guest cannot reach, say, an image or video service it would need for a creative job.
+1. **Test which tools really answer.** Being installed, or even signed in, does not prove a tool can answer: the account may have no paid plan, or the login may have expired. Run:
 
-Then save the answers:
+   ```
+   python SCRIPTS/ask.py --check --host <host>
+   ```
 
-```
-python SCRIPTS/runner.py setup --host <host> --default-guest <seat> --build-connectors <on|off>
-```
+   It sends each installed tool one tiny question, takes about a minute, and saves what it finds. A tool that fails is not offered as a guest until the check is run again.
 
-Nothing is asked again after that. Every installed family is saved as a seat, which matters in the Loop: with three seats, the one that neither planned nor reviewed does the final inspection. Pass `--seats claude,codex` to `setup` to leave one out. With nothing saved, everything behaves as it did before Gemini was added: Claude and Codex, and the other one is the guest.
+2. **Show the user the `summary` lines as they are**, then ask two things in one message:
+   - **Which agent to use by default for second opinions.** List `usable_guests` and recommend `suggested_default_guest`.
+   - **Whether a guest that is building something should have their own setup for that tool** (their connectors, MCP servers and skills, as if they had it open in another window), or files only. Say plainly what each means: with it on, an unattended guest can act through those connectors; with it off, a guest cannot reach, say, an image or video service it would need for a creative job.
+
+3. **Save the answers:**
+
+   ```
+   python SCRIPTS/runner.py setup --host <host> --default-guest <seat> --build-connectors <on|off>
+   ```
+
+Nothing is asked again after that. Every working family is saved as a seat, which matters in the Loop: with three seats, the one that neither planned nor reviewed does the final inspection. Pass `--seats claude,codex` to `setup` to leave one out. With nothing saved, everything behaves as it did before Gemini was added: Claude and Codex, and the other one is the guest.
+
+**One tool only.** Most people pay for one. When no other tool works, `same_family_fallback` is true and the suggested guest is the host's own family: a fresh copy of the same tool, started with none of this conversation and held to the same limits as any guest. Offer it in those words and save it the same way (`--default-guest <host>`). The user can also choose it when other tools are there. It is a second look, not an outside view: a copy shares the host's blind spots. So whenever a result has `same_family: true`, or `runner.py roles` lists `same_family`, say so in your report, every time. If the user's plan has a second model from the same company, pass it with `--model` so the copy is at least a different model.
+
+**When a saved guest stops working** (signed out, plan lapsed), the round fails with the tool's own error. Tell the user in plain words which tool failed and why, and offer to run the check again or to use another seat. Never switch to a different guest silently.
 
 ## The four levels
 

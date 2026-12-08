@@ -39,6 +39,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -731,9 +732,8 @@ def work(a):
         raise Fail(f"unknown seat '{a.seat}'; name one of: codex, gemini, claude")
     if a.own and a.locked:
         raise Fail("--own and --locked are opposites; pass one")
+    # The saved guest may be the host's own family: a fresh copy with none of the conversation.
     seat_asked = ALIASES.get((a.seat or "").lower()) or plan_runner.saved_guest(CONFIG, a.host)
-    if seat_asked and seat_asked == a.host and not a.seat:
-        seat_asked = None       # a saved guest is never the host itself
 
     if a.run_dir:
         run_dir = Path(a.run_dir).resolve()
@@ -778,7 +778,7 @@ def work(a):
             if not cwd.is_dir():
                 raise Fail(f"--cwd is not a folder: {cwd}")
             d = defaults.get(seat) if isinstance(defaults.get(seat), dict) else {}
-            meta = {"seat": seat, "run_dir": str(run_dir), "cwd": fwd(cwd),
+            meta = {"seat": seat, "host": a.host, "run_dir": str(run_dir), "cwd": fwd(cwd),
                     "read_dirs": [fwd(x) for x in a.read], "write_dirs": [], "session_id": None,
                     "model": a.model or d.get("model"), "effort": a.effort or d.get("effort"), "rounds": []}
         meta.setdefault("write_dirs", [])
@@ -924,6 +924,8 @@ def work(a):
                 pass
 
     return {"ok": ok, "seat": seat, "round": n, "run_dir": str(run_dir),
+            # True when the guest is the host's own family: a second look, not an outside view.
+            "same_family": bool(meta.get("host")) and meta.get("host") == seat,
             "answer": entry["answer"] if ok else None,
             "partial_answer": entry["answer"] if (not ok and has_answer) else None,
             "verdict": verdict, "can_continue": bool(meta.get("session_id")) and not keep_lock,
@@ -937,6 +939,72 @@ def work(a):
             "room": meta["room"], "user_notes": take_notes(meta["room"]) or None}
 
 
+NAMES = {"claude": "Claude Code", "codex": "Codex", "gemini": "Antigravity (Gemini)"}
+
+
+def check(a, parse):
+    """First-use test: send every installed tool one tiny question and see whether an answer comes back.
+
+    Being installed, or even signed in, does not prove a tool can answer (no paid plan, an expired
+    login). This does. What it finds is saved, so a tool that failed is not offered as a guest.
+    """
+    before = plan_runner.seats_report(a.host)["seats"]
+    base = jury_home() / "checks" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    place = base / "empty"
+    place.mkdir(parents=True, exist_ok=True)
+    brief = base / "brief.md"
+    brief.write_text("This is a connection test. Reply with the single word OK and nothing else." + chr(10), encoding="utf-8")
+    found = {}
+
+    def one(seat):
+        try:
+            out = work(parse([seat, "--brief", str(brief), "--run-dir", str(base / seat), "--cwd", str(place),
+                              "--timeout", str(a.timeout or 180)]))
+            found[seat] = {"works": bool(out["ok"]), "model": out.get("model"), "seconds": out.get("seconds"),
+                           "error": out.get("error")}
+        except Fail as e:
+            found[seat] = {"works": False, "error": str(e)}
+        except Exception as e:
+            found[seat] = {"works": False, "error": f"{type(e).__name__}: {e}"}
+
+    threads = [threading.Thread(target=one, args=(seat,)) for seat, info in before.items()
+               if info["installed"] and info["signed_in"] is not False]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    config = load_config()
+    checked = config.get("checked") if isinstance(config.get("checked"), dict) else {}
+    when = datetime.now().isoformat(timespec="seconds")
+    for seat, result in found.items():
+        checked[seat] = {"works": result["works"], "when": when,
+                         "error": (result.get("error") or "")[:300] or None}
+    config["checked"] = checked
+    home = jury_home()
+    temp = home / f"config.{os.getpid()}.{secrets.token_hex(4)}.tmp"
+    temp.write_text(json.dumps(config, indent=2), encoding="utf-8")
+    os.replace(temp, home / "config.json")
+
+    report = plan_runner.seats_report(a.host)
+    summary = []
+    for seat in plan_runner.PROVIDERS:
+        info, result = report["seats"][seat], found.get(seat)
+        if not info["installed"]:
+            line = "not installed"
+        elif info["signed_in"] is False:
+            line = "installed but not signed in"
+        elif result and result["works"]:
+            line = "working" + (f" ({result['model']})" if result.get("model") else "")
+        else:
+            line = "installed and signed in, but the test call failed: " + ((result or {}).get("error") or "no answer")[:200]
+        summary.append(f"{NAMES[seat]}: {line}")
+    if report.get("same_family_fallback"):
+        summary.append(f"Only {NAMES[a.host]} works, so a second opinion would come from a fresh copy of it, "
+                       "started with none of this conversation. It is a second look, not an outside view.")
+    return {"ok": True, "summary": summary, **report}
+
+
 def main(argv=None):
     global CONFIG
     ap = argparse.ArgumentParser(description="Send one brief to one outside agent (codex, gemini, claude).")
@@ -946,6 +1014,9 @@ def main(argv=None):
                                    "show as one chat in the live viewer (watch.py). Default: a room of its own.")
     ap.add_argument("--say", help="file holding a message of your own to post in the room (your take, your verdict). "
                                   "No guest is called. Needs --room or --run-dir.")
+    ap.add_argument("--check", action="store_true",
+                    help="first-use test: ask every installed tool one tiny question to see which really answer, "
+                         "save what was found and print it. Pass --host.")
     ap.add_argument("--run-dir", help="folder for this conversation: a new or empty one, or one to continue")
     ap.add_argument("--label", help="short name used in the default run folder")
     ap.add_argument("--cwd", help="project folder the agent works from (default: current folder)")
@@ -965,19 +1036,25 @@ def main(argv=None):
     ap.add_argument("--model")
     ap.add_argument("--effort")
     ap.add_argument("--image", action="append", help="image to attach (codex only)")
-    ap.add_argument("--timeout", type=int, default=1500, help="seconds before the round is killed (default 1500)")
+    ap.add_argument("--timeout", type=int, help="seconds before the round is killed (default 1500; 180 for --check)")
     a = ap.parse_args(argv)
     CONFIG = load_config()
+    checking = a.check
+    if not checking:
+        a.timeout = a.timeout or 1500
 
     if os.environ.get("JURY_GUEST"):
         print(json.dumps({"ok": False, "error": "this agent was itself called as a jury guest, and a guest "
                                                 "does not call other agents. Answer the brief yourself."}))
         return 2
     try:
-        if a.say:
+        if checking:
+            out = check(a, ap.parse_args)
+        elif a.say:
             out = say(a)
         elif not a.brief:
-            raise Fail("pass --brief <file> for a round, or --say <file> to post a message of your own in the room")
+            raise Fail("pass --brief <file> for a round, --say <file> to post a message of your own in the room, "
+                       "or --check for the first-use test")
         else:
             out = work(a)
     except Fail as e:

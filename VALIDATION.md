@@ -5,9 +5,9 @@ Date: 2026-12-01. Tests run in disposable fixtures; no production repository was
 ## Automated checks
 
 - `python scripts/validate.py`: skill frontmatter, local references, README images, both provider manifests, and the presence of both runners and the forwarding stub at the old runner path.
-- `python -m unittest discover -s tests -v`: **103 passing tests**, no model calls.
-  - `tests/test_runner.py` (60): the original 37 contract tests for the plan-bound runner, unchanged in what they assert, plus Gemini as a third provider (argument construction, the per-run permission file, structured results, resume and wrong-session refusal, failures), role resolution for two and three seats, `seats` and `setup`, the connectors setting for builds, the guest guard, the old-path stub, and the records folder.
-  - `tests/test_ask.py` (43): the free-form runner against a fake of all three CLIs: read-only arguments per seat, follow-up rounds, unconfirmed resumes, verdict parsing, failures and partial answers, timeouts, every refusal path, the three write setups, Gemini write confinement, saved defaults, model persistence, and the Python 3.10 config fallback.
+- `python -m unittest discover -s tests -v`: **109 passing tests**, no model calls.
+  - `tests/test_runner.py` (63): the original 37 contract tests for the plan-bound runner, unchanged in what they assert, plus Gemini as a third provider (argument construction, the per-run permission file, structured results, resume and wrong-session refusal, failures), role resolution for two and three seats, `seats` and `setup`, the connectors setting for builds, the guest guard, the old-path stub, and the records folder.
+  - `tests/test_ask.py` (46): the free-form runner against a fake of all three CLIs: read-only arguments per seat, follow-up rounds, unconfirmed resumes, verdict parsing, failures and partial answers, timeouts, every refusal path, the three write setups, Gemini write confinement, saved defaults, model persistence, and the Python 3.10 config fallback.
 - `git diff --check`.
 
 GitHub Actions is configured for Windows, macOS and Linux. Local results establish Windows behaviour only; the cross-platform CI results must be checked on the pull request before merge.
@@ -21,6 +21,9 @@ All on Windows 11 with Codex CLI **0.169.0** (model `gpt-6.2-sol` from the user'
 | Check | Result |
 |---|---|
 | `seats`, `setup`, `roles` with all three CLIs installed | All three reported installed and signed in; suggested default guest for a Claude host: Gemini; after `setup` the roles resolved to reviewer Gemini, builder Claude, inspector Codex |
+| `ask.py --check --host claude`, all three signed in | All three answered the test question in 13 s in total; models reported: claude-opus-5-5, gpt-6.2-sol, gemini-4-neon-xhigh |
+| `ask.py --check --host gemini` with Codex and Claude pointed at empty config folders | Both reported "installed but not signed in"; the suggested guest fell back to a fresh copy of Gemini. A signed-out Antigravity was not tried |
+| A saved same-family guest (`default_guest` claude for a Claude host) | A fresh Claude answered a one-line question; the result carried `same_family: true`; `roles` resolved all three roles to Claude and listed reviewer and inspector as same-family. A full same-family Loop was not run |
 | Gemini reviews a deliberately broken backup plan (`review --host claude`, saved default guest) | `REVISE` in 35 s; found the delete-before-read data loss and two more; valid structured output; observed model reported by Antigravity |
 | The same Gemini conversation re-reviews the rewritten plan (`--resume`, `--feedback`) | Completed under the same conversation id; `REVISE` again with a new finding about a leftover temp file; `check` correctly refused the result as an approval |
 | Gemini inspects a small change with a planted reversed-operand bug (`inspect --inspector gemini`) | `REVISE` in 29 s; found the bug and that the test could not catch it |
