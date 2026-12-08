@@ -124,6 +124,23 @@ Typed forms are few on purpose: `/jury` alone means "recommend who to bring in a
 
    One follow-up round needs nothing more than this. For several rounds read [levels/back-and-forth.md](levels/back-and-forth.md).
 
+## The room: one chat the user can watch
+
+Every conversation belongs to a room. A room is one task: all the guests you call for it, your own messages, and the notes the user leaves. `scripts/watch.py` shows a room as one live chat in the browser.
+
+- **Give every guest on the same task the same room:** add `--room <short-task-name>` to each `ask.py` call, with `--host <you>` so the room knows who is hosting. Without `--room`, a conversation gets a room of its own.
+- **Post your own messages in the room** when you have something the user should see there: your own take once it is done, what you made of the answers, your verdict. Write it to a file and run:
+
+  ```
+  python SCRIPTS/ask.py --room <name> --host <you> --say <file>
+  ```
+
+  No guest is called. Keep these short; they are for the user, in plain words.
+- **Read `user_notes` in every result.** These are notes the user typed into the room while it ran. They come from the user, so treat them as you would a message in this conversation, and act on them before your next move. Each note is handed over once.
+- **Open the viewer when the user asks to watch** ("/jury watch", "show me the room", "let me watch them"): run `python SCRIPTS/watch.py` in the background and give the user the address it prints. It serves on this machine only. From the page the user can leave a note and stop the rounds that are running; it changes nothing else.
+
+Guests still do not see each other's answers unless you put them in a brief, and a blind first round stays blind. The room is a view for the user, never a channel between guests.
+
 ## Two runners, two jobs
 
 - `scripts/ask.py` is for anything free-form: a question, a back and forth, an own version, a hand-off into a folder of the guest's own. Its last-line `VERDICT:` is a convenience for informal reviews and is never an approval.
@@ -144,6 +161,7 @@ Typed forms are few on purpose: `/jury` alone means "recommend who to bring in a
 ## Files in this skill
 
 - `scripts/ask.py` and `scripts/runner.py`: the two runners. Standard library only, Python 3.10+.
+- `scripts/watch.py`: the live viewer. Standard library only; a local page, nothing online.
 - `seats/`: one card per seat, with what it can and cannot do, what a brief to it needs, and what was verified live.
 - `levels/`: back and forth, hand-off, loop. Read one only when you go past an Ask.
 - `references/`: the plan-bound runner's commands, limits and compatibility notes.

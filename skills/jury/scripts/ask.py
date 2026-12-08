@@ -31,6 +31,7 @@ says whether the conversation can take another round. Nothing is retried.
 Pass full paths; a relative path is resolved from the folder the script is run in.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -650,6 +651,74 @@ def take_lock(run_dir):
     return lock
 
 
+def room_folder(name):
+    return jury_home() / "rooms" / slug(name)
+
+
+def join_room(name, run_dir, host=None):
+    """Put this conversation in a room: every conversation on one task, shown as one chat by `watch.py`.
+
+    Each conversation adds its own small file, so two guests started at the same moment cannot
+    overwrite each other.
+    """
+    folder = room_folder(name)
+    (folder / "runs").mkdir(parents=True, exist_ok=True)
+    about = folder / "room.json"
+    room = load_json(about, None)
+    if not isinstance(room, dict):
+        room = {"name": name, "created": datetime.now().isoformat(timespec="seconds")}
+    if host and room.get("host") != host:
+        room["host"] = host
+    about.write_text(json.dumps(room, indent=1), encoding="utf-8")
+    (folder / "runs" / f"{slug(Path(run_dir).name)}-{hashlib.sha256(fwd(run_dir).encode()).hexdigest()[:6]}.txt").write_text(
+        fwd(run_dir), encoding="utf-8")
+    return folder
+
+
+def take_notes(room):
+    """Notes the user left in the room from the live viewer (`watch.py`), oldest first.
+
+    Each note is handed to the host once: after it is read it moves to inbox/seen/.
+    """
+    inbox = room_folder(room) / "inbox"
+    notes = []
+    if not inbox.is_dir():
+        return notes
+    for note in sorted(inbox.glob("*.md")):
+        try:
+            text = note.read_text(encoding="utf-8", errors="replace").strip()
+            (inbox / "seen").mkdir(exist_ok=True)
+            note.replace(inbox / "seen" / note.name)
+        except Exception:
+            continue
+        if text:
+            notes.append(text)
+    return notes
+
+
+def say(a):
+    """The host's own message in the room: its take, a summary, its verdict. No guest is called."""
+    source = Path(a.say)
+    if not source.is_file() or not source.read_text(encoding="utf-8", errors="replace").strip():
+        raise Fail(f"message not found or empty: {a.say}")
+    room = a.room
+    if not room and a.run_dir:
+        meta = load_json(Path(a.run_dir) / "meta.json", None)
+        room = meta.get("room") if isinstance(meta, dict) else None
+    if not room:
+        raise Fail("--say needs --room <name>, or --run-dir of a conversation that is in a room")
+    folder = room_folder(room)
+    if not (folder / "room.json").is_file():
+        join = folder / "runs"
+        join.mkdir(parents=True, exist_ok=True)
+        (folder / "room.json").write_text(json.dumps(
+            {"name": room, "created": datetime.now().isoformat(timespec="seconds"), "host": a.host}, indent=1),
+            encoding="utf-8")
+    name = f"host-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}.md"
+    shutil.copyfile(source, folder / name)
+    return {"ok": True, "room": slug(room), "message": str(folder / name), "user_notes": take_notes(room) or None}
+
+
 def work(a):
     brief_src = Path(a.brief)
     if not brief_src.is_file() or not brief_src.read_text(encoding="utf-8", errors="replace").strip():
@@ -779,6 +848,9 @@ def work(a):
             files["answer"].unlink()
 
         prev_session = meta.get("session_id")
+        if a.room or not meta.get("room"):
+            meta["room"] = slug(a.room or run_dir.name)
+        join_room(meta["room"], run_dir, a.host)
         write_meta(meta_path, meta)        # folders are on record before the guest starts, whatever happens next
         try:
             r = ROUND[seat](a, meta, n, files)
@@ -861,14 +933,19 @@ def work(a):
                                     + (["own-setup"] if own_setup(a) else [])) or None,
             "guest_setup": guest_setup(a),
             "seconds": entry["seconds"], "usage": entry["usage"],
-            "note": entry["note"], "warning": warning, "error": error}
+            "note": entry["note"], "warning": warning, "error": error,
+            "room": meta["room"], "user_notes": take_notes(meta["room"]) or None}
 
 
 def main(argv=None):
     global CONFIG
     ap = argparse.ArgumentParser(description="Send one brief to one outside agent (codex, gemini, claude).")
     ap.add_argument("seat", nargs="?", help="codex | gemini | claude (or an alias). Leave out when continuing a run folder.")
-    ap.add_argument("--brief", required=True, help="file holding the whole message for this round")
+    ap.add_argument("--brief", help="file holding the whole message for this round")
+    ap.add_argument("--room", help="name of the task this conversation belongs to. Conversations with the same room "
+                                   "show as one chat in the live viewer (watch.py). Default: a room of its own.")
+    ap.add_argument("--say", help="file holding a message of your own to post in the room (your take, your verdict). "
+                                  "No guest is called. Needs --room or --run-dir.")
     ap.add_argument("--run-dir", help="folder for this conversation: a new or empty one, or one to continue")
     ap.add_argument("--label", help="short name used in the default run folder")
     ap.add_argument("--cwd", help="project folder the agent works from (default: current folder)")
@@ -897,7 +974,12 @@ def main(argv=None):
                                                 "does not call other agents. Answer the brief yourself."}))
         return 2
     try:
-        out = work(a)
+        if a.say:
+            out = say(a)
+        elif not a.brief:
+            raise Fail("pass --brief <file> for a round, or --say <file> to post a message of your own in the room")
+        else:
+            out = work(a)
     except Fail as e:
         print(json.dumps({"ok": False, "error": str(e)}))
         return 2
