@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small, standard-library CLI adapter for Jury (formerly claudex-loop). Python 3.10+.
+"""Small, standard-library CLI adapter for Council (formerly claudex-loop). Python 3.10+.
 
 One CLI turn that is bound to a plan file: review, build, inspect, check. Free-form
 questions and hand-offs into a folder of the guest's own go through ask.py instead.
@@ -7,6 +7,8 @@ questions and hand-offs into a folder of the guest's own go through ask.py inste
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
+import re
 import hashlib
 import json
 import os
@@ -21,6 +23,7 @@ import uuid
 
 
 PROVIDERS = ("claude", "codex", "gemini")
+GUEST_PREFERENCE = ("gemini", "codex", "claude")
 # The Gemini family is reached through the Antigravity CLI, whose executable is `agy`.
 EXECUTABLE = {"claude": "claude", "codex": "codex", "gemini": "agy"}
 SEVERITIES = ("high", "medium", "low")
@@ -55,35 +58,124 @@ def save(path: Path, value) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def jury_home() -> Path:
-    return Path(os.environ.get("JURY_HOME") or Path.home() / ".jury")
+def council_home() -> Path:
+    return Path(os.environ.get("COUNCIL_HOME") or os.environ.get("JURY_HOME") or Path.home() / ".council")
 
 
-def load_config() -> dict:
-    """Saved first-use choices. A missing or unreadable file means "nothing saved"."""
+def slug(s):
+    return re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-")[:40] or "ask"
+
+
+def room_folder(name):
+    return council_home() / "rooms" / slug(name)
+
+
+def join_room(name, run_dir, host=None):
+    """Put this conversation in a room: every conversation on one task, shown as one chat by `watch.py`.
+
+    Each conversation adds its own small file, so two guests started at the same moment cannot
+    overwrite each other.
+    """
+    folder = room_folder(name)
+    (folder / "runs").mkdir(parents=True, exist_ok=True)
+    about = folder / "room.json"
     try:
-        value = json.loads((jury_home() / "config.json").read_text(encoding="utf-8"))
+        room = json.loads(about.read_text(encoding="utf-8"))
     except (OSError, ValueError):
+        room = None
+    if not isinstance(room, dict):
+        room = {"name": name, "created": datetime.now().isoformat(timespec="seconds")}
+    if host and room.get("host") != host:
+        room["host"] = host
+    tmp = folder / f"{uuid.uuid4().hex}.tmp"
+    save(tmp, room)
+    os.replace(tmp, about)
+    path = Path(run_dir).resolve().as_posix()
+    (folder / "runs" / f"{slug(Path(run_dir).name)}-{hashlib.sha256(path.encode()).hexdigest()[:6]}.txt").write_text(
+        path, encoding="utf-8")
+    return folder
+
+
+def take_notes(room):
+    """Notes the user left in the room from the live viewer (`watch.py`), oldest first.
+
+    Each note is handed to the host once: after it is read it moves to inbox/seen/.
+    """
+    inbox = room_folder(room) / "inbox"
+    notes = []
+    if not inbox.is_dir():
+        return notes
+    for note in sorted(inbox.glob("*.md")):
+        try:
+            text = note.read_text(encoding="utf-8", errors="replace").strip()
+            (inbox / "seen").mkdir(exist_ok=True)
+            note.replace(inbox / "seen" / note.name)
+        except OSError:
+            continue
+        if text:
+            notes.append(text)
+    return notes
+
+
+def load_config(*, for_update: bool = False) -> dict:
+    """An unreadable file cannot supply defaults. Never overwrite it during setup."""
+    try:
+        value = json.loads((council_home() / "config.json").read_text(encoding="utf-8"))
+        if not isinstance(value, dict):
+            raise ValueError("Expected a JSON object.")
+    except FileNotFoundError:
         return {}
-    return value if isinstance(value, dict) else {}
+    except (OSError, ValueError) as exc:
+        if for_update:
+            raise RunError("Cannot read Council config.json. No settings changed.") from exc
+        return {}
+    return value
+
+
+def save_config(config: dict) -> None:
+    home = council_home()
+    home.mkdir(parents=True, exist_ok=True)
+    temp = home / f"config.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp"
+    try:
+        save(temp, config)
+        os.replace(temp, home / "config.json")
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def verified_seats(config: dict) -> list[str]:
+    """Only CLI families that answered the connection test and are allowed by the user."""
+    checked = config.get("checked")
+    if not isinstance(checked, dict):
+        return []
+    saved = config.get("seats")
+    allowed = saved if isinstance(saved, list) and saved else PROVIDERS
+    return [p for p in PROVIDERS if p in allowed and isinstance(checked.get(p), dict)
+            and checked[p].get("works") is True]
 
 
 def configured_seats(config: dict, host: str) -> list[str]:
-    """The families that take part. With nothing saved this is Claude and Codex, as before."""
+    """Honor the user's choices, then the connection test, then the legacy two-seat lineup."""
     saved = config.get("seats")
     seats = [p for p in saved if p in PROVIDERS] if isinstance(saved, list) else []
-    seats = seats or ["claude", "codex"]
+    seats = seats or verified_seats(config) or ["claude", "codex"]
     return seats if host in seats else seats + [host]
 
 
 def saved_guest(config: dict, host: str | None) -> str | None:
-    """The default guest saved for this host, unless it was left out of the seats.
+    """A chosen guest takes precedence over a default derived from the last live check.
 
     It may be the host's own family: someone with one subscription gets a fresh copy of the same
     tool, started with none of the conversation, as their second opinion.
     """
+    if host not in PROVIDERS:
+        return None
     guests = config.get("default_guest")
-    guest = guests.get(host) if isinstance(guests, dict) and host else None
+    if not isinstance(guests, dict) or host not in guests:
+        working = verified_seats(config)
+        return next((p for p in GUEST_PREFERENCE if p != host and p in working),
+                    host if host in working else None)
+    guest = guests[host]
     explicit = config.get("seats") if isinstance(config.get("seats"), list) else None
     if guest not in PROVIDERS or (explicit and guest not in explicit):
         return None
@@ -94,7 +186,7 @@ def resolve_roles(host: str, reviewer: str | None = None, builder: str | None = 
                   inspector: str | None = None, config: dict | None = None) -> dict:
     config = config or {}
     seats = configured_seats(config, host)
-    # The user chose a fresh copy of the host's own family as the guest (one subscription).
+    # One usable family can work in a separate session.
     same_family = saved_guest(config, host) == host
     if not reviewer:
         # Nothing saved for this host: the other one of Claude and Codex when it is a seat (always
@@ -334,17 +426,19 @@ def command(provider: str, mode: str, run_dir: Path, model=None, effort=None,
     return args
 
 
-def execute(argv: list[str], prompt: str, repo: Path, run_dir: Path, timeout: int) -> int:
+def execute(argv: list[str], prompt: str, repo: Path, run_dir: Path, timeout: int, *, child_env=None) -> int:
     """Keep diagnostics and terminate the process tree on timeout/interruption."""
     with (run_dir / "stdout.txt").open("wb") as out, (run_dir / "stderr.txt").open("wb") as err:
         options = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
-        # JURY_GUEST tells a guest's own copy of these scripts not to call further guests.
+        # COUNCIL_GUEST tells a guest's own copy of these scripts not to call further guests.
         with subprocess.Popen(argv, cwd=repo, stdin=subprocess.PIPE, stdout=out, stderr=err,
-                              env={**os.environ, "JURY_GUEST": "1"}, **options) as proc:
+                              env={**(child_env or os.environ), "COUNCIL_GUEST": "1", "JURY_GUEST": "1"}, **options) as proc:
             try:
+                if (run_dir / "watch.json").exists():
+                    (run_dir / "round.lock").write_text(str(proc.pid), encoding="utf-8")
                 proc.communicate(prompt.encode("utf-8"), timeout=timeout)
-            except (subprocess.TimeoutExpired, KeyboardInterrupt) as exc:
+            except (subprocess.TimeoutExpired, KeyboardInterrupt, OSError) as exc:
                 stopped = True
                 try:
                     if os.name == "nt":
@@ -360,6 +454,8 @@ def execute(argv: list[str], prompt: str, repo: Path, run_dir: Path, timeout: in
                 raise RunError("Run timed out or was interrupted; no approval recorded." + (
                     "" if stopped else f" The CLI (pid {proc.pid}) could not be confirmed stopped: check for "
                     "a leftover process before retrying.")) from exc
+            finally:
+                (run_dir / "round.lock").unlink(missing_ok=True)
             return proc.returncode
 
 
@@ -559,7 +655,7 @@ def run(args) -> int:
         if not args.proof:
             raise RunError("Build requires --proof with the agreed verification command.")
     # Not the temp folder: a Codex build can write there, and approvals live in these records.
-    root = (Path(args.artifacts) if args.artifacts else jury_home() / "runs").resolve()
+    root = (Path(args.artifacts) if args.artifacts else council_home() / "runs").resolve()
     if root == repo or repo in root.parents:
         raise RunError("Keep run artifacts outside the target checkout so they do not contaminate its diff.")
     root.mkdir(parents=True, exist_ok=True)
@@ -570,6 +666,9 @@ def run(args) -> int:
               "build_connectors": connectors if args.mode == "build" else None,
               "base": args.base, "snapshot": before, "previous": args.resume,
               "started_at": time.time(), "artifacts": str(run_dir)}
+    room = args.room or (previous or {}).get("room")
+    if room:
+        record["room"] = slug(room)
     save(run_dir / "result.json", record)
     try:
         save(run_dir / "schema.json", REVIEW_SCHEMA)
@@ -592,6 +691,18 @@ def run(args) -> int:
             "Report files changed, proof output, denied/blocked actions, and deviations. "
             "Your report is advisory; another provider will independently review the final changes.\n"
         )
+        if room:
+            # Share the question, never the full prompt, plan or diff. Approval still uses result.json.
+            save(run_dir / "watch.json", {"seat": provider, "mode": args.mode, "at": record["started_at"],
+                                          "message": args.message or "", "host": args.host})
+            join_room(room, run_dir, args.host)
+            if args.mode != "build":
+                instructions += ("Address the host directly in the summary. Lead with the key decision and why "
+                                 "in two short sentences. Keep the evidence in findings.\n")
+            else:
+                instructions += "Begin with a short paragraph telling the host what changed and what passed.\n"
+        if args.message:
+            instructions += f"\nHost message: {args.message}\n"
         prompt = instructions + f"\nPLAN PATH: {plan}\nPLAN SHA256: {record['plan_sha256']}\n"
         prompt += "<plan>\n" + plan_body.decode("utf-8-sig") + "\n</plan>\n"
         if previous:
@@ -621,7 +732,8 @@ def run(args) -> int:
         save(run_dir / "command.json", argv)
         print(json.dumps({"provider": provider, "model": args.model or "CLI default (unresolved)",
                           "mode": args.mode, "artifacts": str(run_dir)}), flush=True)
-        code = execute(argv, prompt, repo, run_dir, args.timeout)
+        code = execute(argv, prompt, repo, run_dir, args.timeout,
+                       child_env=provider_env(provider, prefix, config))
         record["exit_code"] = code
         if code:
             raise RunError(f"{provider} exited {code}; inspect stdout.txt and stderr.txt.")
@@ -640,16 +752,89 @@ def run(args) -> int:
         record.update(status="failed", error=str(exc))
     record["elapsed_seconds"] = round(time.time() - record["started_at"], 2)
     save(run_dir / "result.json", record)
+    if room:
+        # Notes are for the host only. Never include them in the approval or a guest prompt.
+        record["user_notes"] = take_notes(room) or None
     # ASCII escapes: a cp1252/cp949 stdout must not turn a completed round into exit 1 (#31).
     print(json.dumps(record, indent=2))
     return 0 if record["status"] == "completed" else 1
 
 
 SIGN_IN_CHECK = {"codex": ["login", "status"], "claude": ["auth", "status"], "gemini": ["models"]}
-GUEST_PREFERENCE = ("gemini", "codex", "claude")
 
 
-def probe_seat(provider: str) -> dict:
+def windows_claude_candidate(prefix: list[str]) -> bool:
+    """Only the native per-user executable with no explicit login or provider override."""
+    if sys.platform != "win32" or len(prefix) != 1:
+        return False
+    native = Path.home() / ".local" / "bin" / "claude.exe"
+    if Path(prefix[0]) != native or not native.is_file() or native.is_symlink():
+        return False
+    return not any(key in os.environ for key in (
+            "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+            "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
+            "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR"))
+
+
+def windows_claude_env(prefix: list[str]) -> dict | None:
+    """Build the native Claude child's environment without modifying Council's environment."""
+    if not windows_claude_candidate(prefix):
+        return None
+    name = "CLAUDE_CODE_OAUTH_TOKEN"
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+            value, kind = winreg.QueryValueEx(key, name)
+    except OSError:
+        return None
+    if (kind not in (winreg.REG_SZ, winreg.REG_EXPAND_SZ) or not isinstance(value, str)
+            or not value.strip() or "\0" in value):
+        return None
+    return {**os.environ, name: value}
+
+
+def login_status(provider: str, prefix: list[str], env=None):
+    return subprocess.run(prefix + SIGN_IN_CHECK[provider], stdin=subprocess.DEVNULL,
+                          capture_output=True, timeout=30, env=env)
+
+
+def claude_signed_out(check) -> bool:
+    """A malformed response, timeout or CLI failure is not evidence of a missing login."""
+    if check.returncode not in (0, 1):
+        return False
+    try:
+        status = json.loads(check.stdout)
+    except (ValueError, TypeError):
+        return False
+    return (isinstance(status, dict) and status.get("loggedIn") is False
+            and status.get("authMethod") in (None, "none")
+            and status.get("apiProvider") in (None, "firstParty"))
+
+
+def provider_env(provider: str, prefix: list[str], config: dict | None = None, *,
+                 windows_claude_login: bool | None = None, status=None) -> dict | None:
+    """Apply the session override, saved choice or automatic detection, in that order."""
+    if provider != "claude":
+        return None
+    if windows_claude_login is None:
+        config = load_config() if config is None else config
+        if "windows_claude_login" in config:
+            windows_claude_login = config["windows_claude_login"] is True
+    if windows_claude_login is not None:
+        return windows_claude_env(prefix) if windows_claude_login else None
+    if not windows_claude_candidate(prefix):
+        return None
+    # New installs keep an existing native sign-in. Check locally before launching
+    # even a direct Ask, so we never retry an actual model request to find a login.
+    if status is None:
+        try:
+            status = login_status(provider, prefix)
+        except (OSError, subprocess.SubprocessError):
+            return None
+    return windows_claude_env(prefix) if claude_signed_out(status) else None
+
+
+def probe_seat(provider: str, *, windows_claude_login: bool | None = None, config: dict | None = None) -> dict:
     """Is this CLI installed, which version, and does it look signed in? Never raises."""
     info = {"installed": False, "executable": None, "version": None, "signed_in": None}
     try:
@@ -662,8 +847,10 @@ def probe_seat(provider: str) -> dict:
                                  capture_output=True, timeout=20)
         text = version.stdout.decode("utf-8", errors="replace").strip()
         info["version"] = text.splitlines()[0] if version.returncode == 0 and text else None
-        check = subprocess.run(prefix + SIGN_IN_CHECK[provider], stdin=subprocess.DEVNULL,
-                               capture_output=True, timeout=30)
+        check = login_status(provider, prefix)
+        env = provider_env(provider, prefix, config, windows_claude_login=windows_claude_login, status=check)
+        if env is not None:
+            check = login_status(provider, prefix, env)
         signed_in = check.returncode == 0
         if provider == "claude" and signed_in:
             try:
@@ -688,11 +875,14 @@ def seats_report(host: str | None) -> dict:
     def ready(provider: str) -> bool:
         seat = seats[provider]
         return bool(seat["installed"]) and seat["signed_in"] is not False and seat["works"] is not False
-    usable = [p for p in GUEST_PREFERENCE if p != host and ready(p)]
+    selection = config.get("seats")
+    allowed = selection if isinstance(selection, list) and selection else PROVIDERS
+    usable = [p for p in GUEST_PREFERENCE if p != host and p in allowed and ready(p)]
     saved = saved_guest(config, host)
     # One working tool only: the guest is a fresh copy of the host's own family.
     fallback = bool(host) and not usable and ready(host)
-    return {"seats": seats, "config_path": str(jury_home() / "config.json"), "config": config,
+    return {"seats": seats, "config_path": str(council_home() / "config.json"), "config": config,
+            "default_guest": saved,
             "needs_setup": bool(host) and saved not in usable and not (saved == host and ready(host)),
             "suggested_default_guest": (usable[0] if usable else host if fallback else None) if host else None,
             "usable_guests": usable if host else None,
@@ -701,6 +891,17 @@ def seats_report(host: str | None) -> dict:
 
 def save_setup(args) -> dict:
     guest = args.default_guest
+    config = load_config(for_update=True)
+    if args.windows_claude_login is not None:
+        if args.windows_claude_login == "auto":
+            config.pop("windows_claude_login", None)
+        else:
+            config["windows_claude_login"] = args.windows_claude_login == "on"
+        if not guest and not args.seats and not args.build_connectors:
+            # Changing sign-in alone must preserve the user's existing lineup and model choices.
+            config.setdefault("version", 1)
+            save_config(config)
+            return config
     if not guest:
         raise RunError("setup needs --default-guest: another provider, or the host's own family for a "
                        "fresh copy of the same tool.")
@@ -709,16 +910,19 @@ def save_setup(args) -> dict:
             return bool(cli_prefix(provider))
         except RunError:
             return False
+    def signed_out(provider: str) -> bool:
+        if provider == "claude" and args.windows_claude_login is not None:
+            return probe_seat(provider, config=config)["signed_in"] is False
+        return probe_seat(provider)["signed_in"] is False
     if not installed(guest):
         raise RunError(f"{EXECUTABLE[guest]} is not installed, so {guest} cannot be the default guest.")
-    if probe_seat(guest)["signed_in"] is False:
+    if signed_out(guest):
         raise RunError(f"{EXECUTABLE[guest]} is installed but not signed in, so {guest} cannot be the default guest.")
-    config = load_config()
     saved = config.get("seats") if isinstance(config.get("seats"), list) else None
     # An earlier choice of seats stands unless --seats is given again.
     # Default seats: installed and not known to be signed out, so a dead seat is never routed to.
     seats = ([s.strip() for s in args.seats.split(",")] if args.seats else list(saved) if saved else
-             [p for p in PROVIDERS if installed(p) and probe_seat(p)["signed_in"] is not False])
+             [p for p in PROVIDERS if installed(p) and not signed_out(p)])
     if any(s not in PROVIDERS for s in seats):
         raise RunError("--seats takes a comma-separated list of: " + ", ".join(PROVIDERS))
     for needed in (args.host, guest):
@@ -732,11 +936,7 @@ def save_setup(args) -> dict:
     if args.build_connectors:
         config["build_connectors"] = args.build_connectors == "on"
     config.setdefault("build_connectors", False)
-    home = jury_home()
-    home.mkdir(parents=True, exist_ok=True)
-    temp = home / f"config.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp"
-    save(temp, config)
-    os.replace(temp, home / "config.json")  # readers never see a half-written file
+    save_config(config)
     return config
 
 
@@ -749,6 +949,8 @@ def main(argv=None) -> int:
     parser.add_argument("--reviewer", choices=PROVIDERS, help="Plan reviewer; default is the saved guest.")
     parser.add_argument("--inspector", choices=PROVIDERS, help="Final inspector; never the builder.")
     parser.add_argument("--default-guest", choices=PROVIDERS, help="setup: the outside agent to use by default.")
+    parser.add_argument("--windows-claude-login", choices=("auto", "on", "off"),
+                        help="setup: native Claude Code can use an existing Windows login when signed out (auto by default).")
     parser.add_argument("--build-connectors", choices=("on", "off"),
                         help="setup: whether a guest that builds gets the user's MCP servers and connectors.")
     parser.add_argument("--seats", help="setup: comma-separated providers that take part (default: installed).")
@@ -759,6 +961,8 @@ def main(argv=None) -> int:
     parser.add_argument("--cli", help="Absolute CLI executable path when PATH resolves to an older installation.")
     parser.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"))
     parser.add_argument("--resume", help="Prior successful result.json, never a guessed session or --last.")
+    parser.add_argument("--room", help="Show this review, build or inspection in a Council Live room.")
+    parser.add_argument("--message", help="Host question for the guest and the room. Omit private details.")
     parser.add_argument("--feedback", help="Host-authored UTF-8 dispositions/fix-list file.")
     parser.add_argument("--base", help="Pre-build commit for complete code inspection.")
     parser.add_argument("--approval", help="Successful plan-review result.json.")
@@ -773,13 +977,15 @@ def main(argv=None) -> int:
     try:
         if args.timeout is not None and args.timeout < 1:
             raise RunError("Timeout must be positive.")
+        if args.windows_claude_login is not None and args.mode != "setup":
+            raise RunError("Use setup to save the Windows Claude login preference.")
         if args.mode == "seats":
             print(json.dumps(seats_report(args.host), indent=2))
             return 0
         if not args.host:
             raise RunError("--host is required: the provider the user is actually talking to.")
-        if os.environ.get("JURY_GUEST") and args.mode in ("review", "build", "inspect"):
-            raise RunError("This agent was itself called as a Jury guest, and a guest does not call "
+        if (os.environ.get("COUNCIL_GUEST") or os.environ.get("JURY_GUEST")) and args.mode in ("review", "build", "inspect"):
+            raise RunError("This agent was itself called as a Council guest, and a guest does not call "
                            "other agents. Do the task yourself.")
         if args.mode == "setup":
             print(json.dumps(save_setup(args), indent=2))

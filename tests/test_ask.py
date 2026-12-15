@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("ask", ROOT / "skills/jury/scripts/ask.py")
+SPEC = importlib.util.spec_from_file_location("ask", ROOT / "skills/council/scripts/ask.py")
 ask = importlib.util.module_from_spec(SPEC)
 with patch.object(sys, "path", sys.path.copy()):
     SPEC.loader.exec_module(ask)
@@ -58,7 +58,7 @@ codex = argv[:1] == ['exec']
 gemini = '--output-format' in argv and argv[argv.index('--output-format') + 1] == 'stream-json'
 invocation.write_text(json.dumps({
     'argv': argv, 'cwd': os.getcwd(), 'brief': None if gemini else sys.stdin.read(),
-    'guest': os.environ.get('JURY_GUEST'),
+    'guest': os.environ.get('COUNCIL_GUEST'),
 }), encoding='utf-8')
 case = os.environ['FAKE_CASE']
 if case == 'timeout':
@@ -115,14 +115,14 @@ if case == 'exit':
 
 class AskTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="jury ask test ")
+        self.temp = tempfile.TemporaryDirectory(prefix="council ask test ")
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
         self.project = self.root / "read project"
         self.project.mkdir()
         self.brief = self.root / "work order.md"
         self.brief.write_text(BRIEF, encoding="utf-8")
-        self.home = self.root / "jury home"
+        self.home = self.root / "council home"
         self.home.mkdir()
         self.codex_home = self.root / "codex home"
         self.codex_home.mkdir()
@@ -134,11 +134,11 @@ class AskTests(unittest.TestCase):
         patches = contextlib.ExitStack()
         self.addCleanup(patches.close)
         patches.enter_context(patch.dict(os.environ, {
-            "JURY_HOME": str(self.home), "CODEX_HOME": str(self.codex_home),
+            "COUNCIL_HOME": str(self.home), "CODEX_HOME": str(self.codex_home),
             "CLAUDE_CONFIG_DIR": str(self.root / "claude home"), "FAKE_MCP": "[]",
             "FAKE_INVOCATION": str(self.invocation), "FAKE_SESSION": SESSION, "FAKE_ANSWER": ANSWER,
         }))
-        os.environ.pop("JURY_GUEST", None)
+        os.environ.pop("COUNCIL_GUEST", None)
         patches.enter_context(patch.object(Path, "home", return_value=self.root / "user home"))
         patches.enter_context(patch.object(ask, "gemini_trusted_workspaces", return_value=[]))
         patches.enter_context(patch.object(ask, "seat_command", wraps=ask.seat_command))
@@ -204,6 +204,57 @@ class AskTests(unittest.TestCase):
         self.assertIs(result["ok"], False)
         self.assertFalse(self.invocation.exists(), "the fake CLI was started")
         self.assertIn(message, result["error"])
+
+    def test_windows_claude_login_flag_is_only_for_a_fresh_claude_review(self):
+        flag = "--windows-claude-login"
+        with patch.object(ask.plan_runner, "windows_claude_env",
+                          side_effect=lambda _: {**os.environ, "CLAUDE_CODE_OAUTH_TOKEN": "fictional-login"}) as login:
+            for seat, extra in (("claude", ()), ("codex", ("--standalone",)), ("gemini", ("--standalone",))):
+                code, result = self.invoke(seat, extra=(flag, *extra))
+                self.assertNotEqual(code, 0)
+                self.assertIn("standalone Claude", result["error"])
+            code, _ = self.invoke("claude", extra=("--standalone",))
+            self.assertEqual(code, 0)
+            login.assert_not_called()
+            with patch.object(ask.subprocess, "Popen", wraps=ask.subprocess.Popen) as proc:
+                code, result = self.invoke("claude", extra=("--standalone", flag))
+            self.assertEqual(code, 0, result)
+            login.assert_called_once()
+            self.assertEqual(proc.call_args.kwargs["env"]["CLAUDE_CODE_OAUTH_TOKEN"], "fictional-login")
+            self.assertNotIn("fictional-login", str(proc.call_args.args))
+            self.assertNotIn("fictional-login", json.dumps([result, self.meta(result)]))
+
+    def test_saved_claude_login_applies_to_asks_challenges_and_followups_without_flags(self):
+        self.configure(windows_claude_login=True, default_guest={"codex":"claude"})
+        with patch.object(ask.plan_runner, "windows_claude_env",
+                          side_effect=lambda _: {**os.environ, "CLAUDE_CODE_OAUTH_TOKEN":"fictional-login"}) as login:
+            code, first = self.invoke(extra=("--host", "codex", "--back-and-forth"))
+            self.assert_answer(code, first)
+            self.assertEqual(first["seat"], "claude")
+            for seat, extra in ((None, ("--run-dir", first["run_dir"])), ("claude", ("--standalone",)),
+                                ("claude", ("--write", "auto", "--locked"))):
+                with patch.object(ask.subprocess, "Popen", wraps=ask.subprocess.Popen) as proc:
+                    code, result = self.invoke(seat, extra=extra)
+                self.assert_answer(code, result)
+                self.assertEqual(proc.call_args.kwargs["env"]["CLAUDE_CODE_OAUTH_TOKEN"], "fictional-login")
+                self.assertNotIn("fictional-login", json.dumps([result, self.meta(result)]))
+            self.assertEqual(login.call_count, 4)
+            self.assertEqual(self.invoke("claude", extra=("--standalone", "--no-windows-claude-login"))[0], 0)
+            for seat in ("gemini", "codex"):
+                self.assertEqual(self.invoke(seat)[0], 0)
+            self.assertEqual(login.call_count, 4)
+
+    def test_standalone_is_a_fresh_read_without_a_room(self):
+        for seat in SEATS:
+            with self.subTest(seat=seat):
+                code, result = self.invoke(seat, extra=["--standalone"])
+                self.assert_answer(code, result)
+                self.assertIsNone(result["room"])
+                self.assertIsNone(result["user_notes"])
+                self.assertFalse((self.home / "rooms").exists())
+                self.assertEqual(result["mode"], "read")
+                code, refused = self.invoke(seat, extra=["--standalone", "--run-dir", result["run_dir"]])
+                self.assertEqual(code, 2, refused)
 
     def test_read_rounds_save_answers_and_use_read_only_settings(self):
         for seat in SEATS:
@@ -401,7 +452,7 @@ class AskTests(unittest.TestCase):
         kill.assert_not_called()
 
     def test_guest_refused_before_launch(self):
-        with patch.dict(os.environ, {"JURY_GUEST": "1"}):
+        with patch.dict(os.environ, {"COUNCIL_GUEST": "1"}):
             code, result = self.invoke("codex")
         self.assert_refused(code, result, "a guest does not call other agents")
 
@@ -649,13 +700,16 @@ class AskTests(unittest.TestCase):
         self.assertEqual((code, other["same_family"]), (0, False))
 
     def test_check_tries_every_tool_and_saves_which_ones_answer(self):
+        self.configure(windows_claude_login=True)
         code, report = self.invoke(extra=("--check", "--host", "claude"))
         self.assertEqual(code, 0)
         self.assertEqual([report["seats"][p]["works"] for p in SEATS], [True, True, True])
         self.assertEqual(report["suggested_default_guest"], "gemini")
         self.assertEqual(len(report["summary"]), 3)
         self.assertTrue(all(": working" in line for line in report["summary"]), report["summary"])
-        saved = json.loads((self.home / "config.json").read_text(encoding="utf-8"))["checked"]
+        config = json.loads((self.home / "config.json").read_text(encoding="utf-8"))
+        self.assertIs(config["windows_claude_login"], True)
+        saved = config["checked"]
         self.assertEqual({p: saved[p]["works"] for p in SEATS}, dict.fromkeys(SEATS, True))
 
         code, report = self.invoke(case="empty", extra=("--check", "--host", "claude"))
@@ -779,13 +833,39 @@ class AskTests(unittest.TestCase):
         self.assert_answer(code, result)
         self.assertEqual(result["seat"], "codex")
 
-    def test_missing_seat_without_saved_default_points_to_runner_seats(self):
-        code, result = self.invoke(extra=("--host", "claude"))
-        self.assert_refused(code, result, "runner.py seats")
+    def test_fresh_direct_ask_discovers_a_guest_and_does_not_probe_on_resume(self):
+        for extra in ((), ("--run-dir", str(self.root / "new run"))):
+            with patch.object(ask.plan_runner, "seats_report", wraps=ask.plan_runner.seats_report) as discover:
+                code, result = self.invoke(extra=("--host", "claude", *extra))
+                self.assert_answer(code, result)
+                self.assertEqual(result["seat"], "gemini")
+                again, second = self.invoke(extra=("--host", "claude", "--run-dir", result["run_dir"]))
+                self.assert_answer(again, second)
+                self.assertEqual(second["seat"], result["seat"])
+                discover.assert_called_once_with("claude")
+        self.assertFalse((self.home / "config.json").exists())
 
-    def test_missing_seat_with_new_run_dir_also_points_to_runner_seats(self):
-        code, result = self.invoke(extra=("--host", "claude", "--run-dir", str(self.root / "new run")))
-        self.assert_refused(code, result, "runner.py seats")
+    def test_missing_guest_with_no_available_provider_points_to_discovery(self):
+        with patch.object(ask.plan_runner, "seats_report", return_value={"suggested_default_guest":None}):
+            for extra in ((), ("--run-dir", str(self.root / "new run"))):
+                code, result = self.invoke(extra=("--host", "claude", *extra))
+                self.assert_refused(code, result, "runner.py seats")
+
+    def test_first_connection_check_needs_no_setup_and_leaves_no_rooms(self):
+        code, report = self.invoke(extra=("--check", "--host", "codex"))
+        self.assertEqual(code, 0, report)
+        self.assertFalse(report["needs_setup"])
+        self.assertEqual(report["default_guest"], "gemini")
+        self.assertFalse((self.home / "rooms").exists())
+        config = json.loads((self.home / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(config), {"checked"})
+        with patch.object(ask.plan_runner, "seats_report", side_effect=AssertionError("already verified")):
+            code, result = self.invoke(extra=("--host", "codex"))
+            self.assert_answer(code, result)
+            self.assertEqual(result["seat"], "gemini")
+            code, result = self.invoke(extra=("--host", "gemini", "--write", "auto"))
+            self.assert_answer(code, result)
+            self.assertEqual((result["seat"], result["guest_setup"]), ("codex", "standard"))
 
     def test_unrequested_model_is_omitted_and_explicit_model_persists(self):
         for seat in SEATS:

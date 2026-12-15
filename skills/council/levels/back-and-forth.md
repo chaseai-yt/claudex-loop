@@ -4,6 +4,14 @@ More than one round with the same guest, in the same conversation. Read [../SKIL
 
 There are two forms. An **open back and forth** is for working something out together. A **review** asks the guest to attack something and say whether it holds. `SCRIPTS` is the `scripts` folder of this installed skill.
 
+## When the user wants to watch
+
+Start with `ask.py <seat> --host <host> --room <id> --back-and-forth --brief <file>`. Resume the same run for subsequent replies. Put one natural question or response in the first short paragraph, followed by a blank line and the full context. Ask the guest to lead with its answer in a couple of sentences, then give the evidence. The room shows both sides verbatim with long material expandable. Preserve a blind first opinion when requested.
+
+Answer what the guest actually said. Say what changed your mind or which specific point you still dispute. Read `user_notes` after each round and check `ask.py --room <id> --notes` before the next dispatch. Close with a host message using `--say` that states the decision or remaining disagreement. Never invent a dispute to make a recording more interesting.
+
+**Challenge this** lets the user ask for a single independent assessment at any point in Council Live. The reviewer sees selected public messages through the challenged claim. Give the reasoning behind your position and key constraints in the room. Weigh the answer when it arrives in `user_notes` and acknowledge it in the room. Keep the original pair, round limit and sign-off rules.
+
 ## How a next round works
 
 The guest remembers the conversation, so the next brief is only the new message:

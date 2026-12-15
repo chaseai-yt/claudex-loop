@@ -13,6 +13,12 @@ The current conversation owns requirements, planning and coordination. A guest r
 
 **The user is asked at four points only:** confirming the assumptions, answering the questions, signing off the reviewed plan, and approving the final result if there is a build. Preserve existing authorization: a request to plan does not authorize building; a request to plan and implement does, and needs no redundant build approval.
 
+## When the user wants to watch
+
+Use the same room throughout. Keep the normal role selection, sign-offs and verification. On each formal review, delegated build and inspection, append `--room <id> --message "<your actual question for this round>"`. For example, “I moved the unique check into the transaction. Can two requests still slip through?” The question goes to the guest and appears in the room. Use `--feedback` as usual for full dispositions. The viewer reads the validated verdict, summary and findings from the result. Read `user_notes` in the final JSON printed to stdout, including on failure.
+
+Use `ask.py --room <id> --host <host> --say <file>` for the key decision after recon, the user's agreed constraints, host-built changes, and the final decision. Keep messages short, address the guest directly, and acknowledge user notes. Never simulate a user or guest reply. An approval of the plan is separate from permission to build.
+
 ## Resolve roles once
 
 Identify the actual host from your runtime, not PATH, installed skills, model-name guesses, or the repository. Then ask the runner, which applies the user's saved choices (`SCRIPTS` is the `scripts` folder of this installed skill):
@@ -30,7 +36,7 @@ python SCRIPTS/runner.py roles --host <host> [--builder claude|codex] [--reviewe
 
 The rules behind the table:
 
-- **The reviewer** is the seat the user names, else their saved default guest, else the other one of Claude and Codex. Never the host.
+- **The reviewer** is the seat the user names, then their saved choice, then the automatic guest from the connection check. If only one family works, disclose that the reviewer is a fresh session from that family.
 - **The builder** is the host unless the user says otherwise. A delegated builder is Claude or Codex; Gemini builds through the [hand-off level](hand-off.md) in a folder of its own, not through the plan-bound runner.
 - **The inspector** is never the builder. With three seats it is the one that neither planned nor reviewed when there is one, so the final check is a cold read. Say plainly when it is not cold (for example when the only other family already reviewed the plan).
 - The host remains coordinator even when a guest builds. To swap the planner, start the conversation in the other host.
@@ -48,7 +54,7 @@ Read [the runtime reference](../references/runtime.md) before launching a CLI. R
 | `PLAN_FILE` / `plan` | `PLAN.md` | Plan path used throughout, including the build handoff |
 | `LOG_FILE` / `log` | `PLAN-REVIEW-LOG.md` | Append-only transcript |
 | `rounds` / `MAX_ROUNDS` | `5` | Maximum completed plan-review rounds |
-| `reviewer` | saved default guest | Seat that reviews the plan |
+| `reviewer` | saved or automatic guest | Seat that reviews the plan |
 | `builder` | host | Seat implementing the plan |
 | `inspector` | a seat that did not build | Seat that inspects the final code |
 | `with both` | off | Two guests review the plan (see below) |
@@ -137,6 +143,8 @@ If the user explicitly chooses to proceed without independent approval, record t
 **Two reviewers (`with both`, only when the user asks).** Round one: both review the same plan at the same time, each in its own session, neither shown the other's review. You revise with what holds from both. Later rounds: each re-reviews the revised plan, and each `--feedback` file includes the other reviewer's open objections, so they can agree or argue with them. It ends when both approve, or at the cap with the open points listed by reviewer. The cap covers the whole review, not each reviewer.
 
 **Tie-break by the third family.** When a review with one guest is stuck at the cap on a technical point, you may ask the unused family once before going to the user: an [Ask](../SKILL.md) that gives the two positions as "A" and "B", with no model names and no hint of which is yours, plus the evidence for each. Report its answer beside the two positions. It informs the user's decision and does not make it. Never use this for taste, scope or product questions.
+
+**On-demand challenge.** In Council Live the user can request an independent check at any round. The reviewer weighs a live disagreement or tests a shared claim using the visible context. Check the result when it reaches the host. If the same objection is still open at the cap, report the existing assessment alongside both positions. Do not repeat the call for unchanged evidence. This advice cannot change the plan-bound verdict or extend the review cap.
 
 **Then the user signs off.** Present the reviewed plan, what the review improved, and remaining limits. If implementation is not already authorized, ask for that decision, and who builds.
 
