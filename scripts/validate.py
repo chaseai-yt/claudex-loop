@@ -43,8 +43,17 @@ def validate(root=ROOT):
     marketplace = json.loads((root / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
     if marketplace["plugins"][0]["name"] != "claudex-loop":
         errors.append("Claude marketplace plugin name mismatch")
-    if not (root / "skills/claudex-loop/scripts/runner.py").is_file():
-        errors.append("Missing shared runner")
+    for script in ("skills/council/scripts/runner.py", "skills/council/scripts/ask.py", "skills/council/scripts/watch.py",
+                   "skills/council/scripts/challenge.py", "skills/claudex-loop/scripts/runner.py"):
+        if not (root / script).is_file():
+            errors.append(f"Missing script: {script}")
+    for asset in ("index.html", "glass.css", "mono.woff2", "geist.txt", "sky.png", "dither.png", "hanken400.woff2",
+                  "hanken600.woff2", "hanken800.woff2", "hanken.txt", "simple-icons.txt"):
+        if not (root / "skills/council/scripts/watch" / asset).is_file():
+            errors.append(f"Missing Council Live asset {asset}")
+    for image in re.findall(r'(?:src|srcset)="(assets/[^"]+)"', (root / "README.md").read_text(encoding="utf-8")):
+        if not (root / image).is_file():
+            errors.append(f"README.md: missing image {image}")
     return errors
 
 

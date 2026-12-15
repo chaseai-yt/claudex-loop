@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Council Live</title>
+<style>
+@font-face{font-family:Hanken;src:url(/hanken400.woff2);font-weight:400}
+@font-face{font-family:Hanken;src:url(/hanken600.woff2);font-weight:600}
+@font-face{font-family:Hanken;src:url(/hanken800.woff2);font-weight:800}
+/* GLASS */
+</style>
+</head>
+<body class="paper">
+<pre id="landscape" aria-hidden="true"></pre>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs><linearGradient id="spectrum" x1="0%" y1="80%" x2="85%" y2="0%"><stop stop-color="#f05049"/><stop offset=".35" stop-color="#a567ed"/><stop offset=".72" stop-color="#3983f5"/><stop offset="1" stop-color="#48bbec"/></linearGradient></defs>
+<symbol id="codex" viewBox="0 0 24 24"><path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></symbol>
+<symbol id="claude" viewBox="0 0 24 24"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></symbol>
+<symbol id="gemini" viewBox="0 0 24 24"><path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></symbol>
+</svg>
+<header>
+ <div class="brand"><button id="roomsBtn" title="Rooms" aria-label="Rooms"></button><div class="wordmark">Council <span>Live</span></div></div>
+ <div class="topic"><h1 id="title">Council Live</h1><div id="mode"></div></div>
+ <div class="tools"><span id="status" class="status">Connecting</span><button hidden id="stop">Stop</button><button hidden id="again" title="Replay this conversation" aria-label="Replay"></button><button id="appearance" popovertarget="reading" aria-label="Reading settings" title="Reading settings">Aa</button><button id="focus" title="Camera mode (F)" aria-label="Camera mode"></button></div>
+</header>
+<main>
+ <div id="feed" tabindex="0" aria-label="Conversation"><div id="chat" role="log" aria-live="polite"></div></div>
+ <button hidden id="jump">Latest message ↓</button>
+</main>
+<footer>
+ <form id="composer" hidden><textarea rows="1" maxlength="20000" id="note" aria-label="Note to host" placeholder="Jump in with a note…"></textarea><button id="send" aria-label="Send note" title="Send note (Enter)" disabled></button></form>
+ <div id="hint" hidden></div>
+ <div class="player" hidden id="player">
+  <button id="play"></button><button id="back" title="Previous message (←)" aria-label="Previous message"></button><button id="next" title="Next message (→)" aria-label="Next message"></button>
+  <div class="track"><input id="seek" type="range" min="1" value="1" aria-label="Message"><span id="count"></span></div>
+  <button id="speed" title="Change speed">1×</button><button id="exitPlay" title="Leave playback" aria-label="Leave playback"></button>
+ </div>
+ <div id="toast" role="status" hidden></div>
+</footer>
+<div id="reading" popover>
+ <div class="group"><strong>Text size</strong><button id="smaller" aria-label="Smaller text" title="Smaller text (−)">−</button><button id="scale" title="Reset text size (0)">100%</button><button id="larger" aria-label="Larger text" title="Larger text (+)">+</button></div>
+ <label for="theme">Background</label>
+ <select id="theme" title="Change background (B)">
+  <option value="paper">Light ASCII</option><option value="plain">Plain paper</option>
+  <option value="dither">Blue dither</option><option value="sky">Photographic sky</option>
+ </select>
+</div>
+<dialog id="challengeDialog" aria-labelledby="challengeTitle">
+ <form id="challengeForm">
+  <div class="group"><h2 id="challengeTitle">Challenge this</h2><button type="button" id="dismissChallenge" aria-label="Cancel challenge"></button></div>
+  <div class="excerpt">
+   <div class="group"><strong id="claimSpeaker"></strong><span id="claimLabel"></span></div>
+   <blockquote id="claim" tabindex="0"></blockquote>
+  </div>
+  <details id="challengeContext" hidden>
+   <summary><span id="contextLabel"></span></summary>
+   <div id="contextTurns" tabindex="0" role="region" aria-labelledby="contextLabel"></div>
+  </details>
+  <label for="concern">What should they check? <span>Optional</span></label>
+  <textarea id="concern" autofocus maxlength="1000" placeholder="Leave blank to check the main claim."></textarea>
+  <p id="challengeHint"></p>
+  <p id="challengeError" role="alert" hidden></p>
+  <button id="sendChallenge" type="submit">Send challenge</button>
+ </form>
+</dialog>
+<dialog id="drawer" aria-label="Rooms">
+ <div class="group"><h2>Rooms</h2><button id="close" aria-label="Close rooms"></button></div>
+ <input type="search" id="search" placeholder="Find a conversation" aria-label="Find a conversation">
+ <button id="sampleBtn">Play the demo</button><div id="list"></div>
+</dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const names = {claude:"Claude",codex:"Codex",gemini:"Gemini",host:"Host",guest:"Guest"};
+const seat = key => Object.hasOwn(names,key) ? key : "guest";
+const esc = text => String(text ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const format = text => esc(text).replace(/\*\*([^\n*]+)\*\*/g,"<strong>$1</strong>").replace(/`([^`\n]+)`/g,"<code>$1</code>");
+const paths = {
+ challenge:"M3 4h18v13H10l-5 4v-4H3z M10 9a2 2 0 1 1 3 1.7q-1 .5-1 1.3M12 14h.01",
+ rooms:"M3 5h18v14H3z M9 5v14", replay:"M3 4v6h6 M3 10a9 9 0 1 1 1 7",
+ focus:"M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6",
+ shrink:"M9 3v6H3 M15 3v6h6 M15 21v-6h6 M9 21v-6H3",
+ close:"M5 5l14 14M5 19L19 5",send:"M12 20V4 M5 11l7-7 7 7",
+ play:"M6 4l13 8-13 8z",pause:"M8 5v14M16 5v14",next:"M5 5l10 7-10 7zM19 5v14",
+ back:"M19 5L9 12l10 7zM5 5v14",check:"M4 12l5 5L20 6",
+ change:"M9 5L3 11l6 6M4 11h10q7 0 7 8",blocked:"M5 5L19 19 M21 12a9 9 0 1 0-18 0 9 9 0 0 0 18 0"
+};
+const icon = key => '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[key]+'"/></svg>';
+for (const [el,k] of Object.entries({roomsBtn:"rooms",dismissChallenge:"close",close:"close",focus:"focus",back:"back",next:"next",send:"send",again:"replay"})) $(el).innerHTML=icon(k);
+
+// A scripted example is isolated from the filesystem and always marked Demo.
+const sample={name:"Can a double click charge twice?",host:"claude",seats:["codex"],working:[],items:[
+ {type:"ask",to:"codex",phase:"review",text:"I’ll disable Pay after one click. Can we still charge someone twice?"},
+ {type:"turn",seat:"codex",phase:"review",status:"done",verdict:"REVISE",answer:"What if the charge goes through **but the response gets lost**? They refresh, click again, and pay twice."},
+ {type:"ask",to:"codex",phase:"review",text:"I’ll reuse the **same payment key** on every retry. What if two requests arrive together?"},
+ {type:"turn",seat:"codex",phase:"review",status:"done",verdict:"REVISE",answer:"Both can still start a payment if they check at the same time. Make the first request claim the order in one database operation."},
+ {type:"note",seen:true,text:"Can we test both cases before shipping?"},
+ {type:"ask",to:"codex",phase:"review",text:"Yes. One request claims the order, the other gets its status. Both use the same key at the provider. I added tests for **simultaneous clicks** and a **lost response**."},
+ {type:"turn",seat:"codex",phase:"review",status:"done",verdict:"APPROVED",answer:"That covers both paths. If the first response never reaches the customer, the retry still resolves to the original payment."},
+ {type:"host",text:"I’ll keep the button disabled for feedback. The server and payment provider handle the actual guarantee."}
+].map((m,i)=>({...m,key:"demo"+i}))};
+let autoReplay=false;
+let current="",rooms=[],version="",data=null,playing=false,playback=false,demo=false,pos=0,speed=1;
+let timer,notice,epoch=0,busy=false,armedUntil=0,previous=new Map(),stick=true,online=true;
+const feed=$("feed"), chat=$("chat");
+const phase={review:"Plan review",build:"Build",inspect:"Inspection"};
+function titleOf(room){
+ const name=room.name || "Conversation";
+ return name.includes(" ") ? name : name.replace(/[-_]/g," ").replace(/^./,c=>c.toUpperCase());
+}
+function toast(text){
+ clearTimeout(notice);$("toast").hidden=false;$("toast").textContent=text;
+ notice=setTimeout(()=>$("toast").hidden=true,4200);
+}
+function details(label,body){
+ return '<details><summary>'+esc(label)+'</summary><div class="more">'+body+'</div></details>';
+}
+function verdictTag(m){
+ if(m.outside){
+  const label=m.assessment==="tie"?"Tie-break":m.assessment==="check"?"Claim check":m.fallback?"Fresh session":"Outside view";
+  return '<span class="tag outside">'+icon("challenge")+label+'</span>';
+ }
+ const verdict=m.status==="done" && m.verdict;
+ if(!["APPROVED","REVISE","BLOCKED"].includes(verdict))return "";
+ const yes=verdict==="APPROVED",blocked=verdict==="BLOCKED";
+ const label=blocked?"Blocked":!yes?"Changes requested":m.phase==="review"?"Plan approved":m.phase==="inspect"?"Inspection passed":"Looks good";
+ return '<span class="tag '+(yes?"good":blocked?"bad":"")+'">'+icon(yes?"check":blocked?"blocked":"change")+label+'</span>';
+}
+function content(m){
+ const running=m.status==="running", pending=m.status==="pending";
+ let text=String(m.answer ?? m.text ?? "").trim();
+ let html="";
+ if(verdictTag(m)){
+  text=text.replace(/\s*VERDICT:\s*(APPROVED|REVISE|BLOCKED)\s*$/,"");
+ }
+ if(running || pending){
+  html+='<span class="dots"><i></i><i></i><i></i></span><span class="thinking">'+(pending?"Waiting for result":m.outside?"Checking the claim":({review:"Reviewing the plan",build:"Building",inspect:"Inspecting changes"}[m.phase]||"Working"))+'</span>';
+ } else {
+  if(m.status==="failed"||m.status==="stopped") html+='<div class="error">'+(m.status==="failed"?"Round failed":"Round stopped")+(text?" · Partial answer":"")+'</div>';
+  const para=text.search(/\n\s*\n/);
+  const cut=para>0 && para<360 && (m.type==="ask"||text.length>385) ? para : text.length>385 ? Math.max(280,text.lastIndexOf(" ",355)) : text.length;
+  html+='<div class="text">'+format(text.slice(0,cut))+(cut<text.length && cut!==para?"…":"")+'</div>';
+  if(cut<text.length) html+=details(m.type==="ask"?"Full brief":"Full message",format(text));
+ }
+ const report=m.review;
+ if(report){
+  const items=(report.findings||[]).map(f=>'<strong>'+esc(f.id)+' · '+esc(f.severity)+'</strong>  '+esc(f.path)+'\n'+format(f.evidence)+'\n'+format(f.fix)).join("\n\n");
+  const other=["coverage","limitations"].map(k=>report[k]?.length?'<strong>'+(k==="coverage"?"Checked":"Limitations")+'</strong>\n'+report[k].map(esc).join("\n"):"").filter(Boolean);
+  if(items || other.length)html+=details(items?report.findings.length+" finding"+(report.findings.length===1?"":"s"):"Review details",[items,...other].filter(Boolean).join("\n\n"));
+ }
+ if((m.warning || m.error) && !String(m.error||"").endsWith(text||"___")) html+='<div class="error">'+esc(m.error||m.warning)+'</div>';
+ const steps=m.steps||[];
+ if(steps.length) html+=details("Activity ("+steps.length+")",steps.map(s=>'<div class="detail"><b>'+esc(s.kind)+'</b><span>'+(s.state==="no"?"Failed · ":"")+esc(s.text)+'</span></div>').join(""));
+ return html;
+}
+function row(m){
+ if(m.type==="note"){
+  const title=m.target?"You challenged "+esc(m.target.speaker):"You";
+  const quote=m.target?'<blockquote>'+format(m.target.quote)+'</blockquote>':"";
+  const status=m.invited?(m.fallback?"Fresh session with ":"Invited ")+names[seat(m.invited)]:(m.seen?"Delivered to host":"Queued for host");
+  return '<div class="you"><div class="notehead"><b>'+title+'</b><span>'+status+'</span></div>'+quote+'<div class="bubble text">'+esc(m.text)+'</div></div>';
+ }
+ if(m.action)return '<div class="chapter">'+esc(m.text)+'</div>';
+ const guest=m.type==="turn",who=seat(guest?m.seat:(data.host||"host"));
+ const action=m.challenge&&!playback?'<button class="challenge" data-key="'+esc(m.key)+'" aria-label="Challenge this message from '+names[who]+'">'+icon("challenge")+'Challenge this</button>':"";
+ const active=m.status==="running";
+ const role=m.outside?(m.assessment?(m.fallback?"Fresh session":"Outside view"):""):guest?(m.phase==="build"?"Builder":m.phase==="inspect"?"Inspector":m.phase==="review"?"Reviewer":"Guest"):"Host";
+ const time=m.at?new Date(m.at*1000).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):"";
+ const avatar=["claude","codex","gemini"].includes(who)?'<svg class="seatMark" viewBox="0 0 24 24" aria-hidden="true"><use href="#'+who+'"/></svg>':"";
+ return '<div class="row '+who+(guest?" right":"")+(active?" speaking":"")+'"><div class="copy"><div class="speaker"><span class="mark">'+avatar+'</span>'+names[who]+'<span class="role">'+role+(m.model?" · "+esc(m.model):"")+'</span><span class="time">'+esc(time)+'</span>'+verdictTag(m)+'</div><div class="bubble">'+content(m)+'</div>'+action+'</div></div>';
+}
+// Camera replay frames whole turns. Stepping backward restores earlier messages.
+function fitFrame(){
+ const rows=Array.from(chat.children);
+ for(const row of rows)row.hidden=false;
+ if(!playback||!document.body.classList.contains("focus")||rows.length<2)return;
+ const style=getComputedStyle(chat),gap=parseFloat(style.rowGap);
+ let room=feed.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+ for(let i=rows.length-1;i>=0;i--){
+  const h=rows[i].offsetHeight;
+  if(i<rows.length-1 && h>room){
+   for(let j=0;j<=i;j++)rows[j].hidden=true;
+   break;
+  }
+  room-=h+gap;
+ }
+}
+window.addEventListener("resize",()=>{fitFrame();if(stick)goEnd()});
+// Translated bubbles briefly inflate scrollHeight as a challenge lands. Measure
+// the actual chat layout so the reply stays in view unless the reader scrolls up.
+function chatEnd(){return Math.max(0,chat.offsetHeight-feed.clientHeight)}
+function goEnd(){
+ stick=true;feed.scrollTop=chatEnd();$("jump").hidden=true;
+}
+feed.onscroll=()=>{stick=chatEnd()-feed.scrollTop<45;$("jump").hidden=stick};
+$("jump").onclick=goEnd;
+function draw(animate=true){
+ // Slide earlier bubbles into their new positions as the reply lands.
+ const offsets=new Map();
+ if(stick && animate && !matchMedia("(prefers-reduced-motion: reduce)").matches){
+  for(const [key,node] of previous)if(!node.hidden)offsets.set(key,node.getBoundingClientRect().top);
+ }
+ if(!data)return;
+ const items=playback?data.items.slice(0,pos):data.items;
+
+ const latest=items.at(-1), active=items.filter(m=>m.status==="running").at(-1);
+ const stage=items.filter(m=>m.type==="ask").at(-1)?.phase;
+ const turns=items.filter(m=>m.type==="ask"&&m.phase===stage).length;
+ const speaking=active || latest;
+ $("title").textContent=titleOf(data);
+ $("mode").textContent=(stage?phase[stage]:(turns>1||items.some(i=>i.dialogue))?"Back and forth":latest?.mode==="write"?"Hand-off":"Conversation")+(turns>0 && (!stage||stage==="review")?"  ·  Round "+turns:"");
+ $("status").textContent=demo?"Demo":playback?"Replay":!online?"Offline":active?"Live":items.some(i=>i.status==="pending")?"Saving…":latest?.status==="failed"?"Failed":latest?.status==="stopped"?"Stopped":latest?.type==="note"&&!latest.seen?"Queued":items.length?"Ready":"Waiting";
+ $("status").className="status "+(demo?"sample":!online?"off":active?"live":"");
+ $("stop").hidden=playback||!active;$("again").hidden=playback||!canReplay(data);
+ $("composer").hidden=$("hint").hidden=playback;
+ $("player").hidden=!playback;
+ $("hint").textContent=active&&!active.outside?"Your note reaches the host when the round ends.":"Notes wait here until the host checks in. They don’t start a new round.";
+ const oldTop=feed.scrollTop, pinned=stick, next=new Map();
+ let index=0,lastPhase="";
+ function place(key,html,enter){
+  let node=previous.get(key);
+  if(!node||node.source!==html){
+   const opened=Array.from(node?.querySelectorAll("details")||[],d=>d.open);
+   const fresh=!node||node.querySelector(".thinking")&&!html.includes('class="thinking"');
+   const tmp=document.createElement("template");tmp.innerHTML=html;
+   const el=tmp.content.firstElementChild;el.source=html;
+   el.querySelectorAll("details").forEach((d,i)=>d.open=!!opened[i]);
+   if(enter&&fresh&&animate){
+    el.classList.add("fresh");
+    el.addEventListener("animationend",evt=>{if(evt.target===el)el.classList.remove("fresh")},{once:true});
+   }
+   if(node)node.replaceWith(el);
+   node=el;
+  }
+  if(chat.children[index]!==node)chat.insertBefore(node,chat.children[index]||null);
+  next.set(key,node);index++;
+ }
+ for(const m of items){
+  if(m.phase&&m.phase!==lastPhase){
+   if(lastPhase)place("phase"+m.key,'<div class="chapter">'+phase[m.phase]+'</div>',false);
+   lastPhase=m.phase;
+  }
+  place(m.key,row(m),true);
+ }
+ if(!items.length)place("empty",'<div class="empty">Waiting for the first message…</div>',false);
+ for(const [key,el] of previous)if(!next.has(key))el.remove();
+ previous=next;
+ for(const [key,el] of next)el.classList.toggle("last",key===speaking?.key && (playing||!!active));
+ if(playback)controls();
+ fitFrame();
+ if(pinned)goEnd();else feed.scrollTop=oldTop;
+ for(const [key,top] of offsets){
+  const el=previous.get(key);
+  if(!el||el.hidden||el.classList.contains("thinking"))continue;
+  const delta=top-el.getBoundingClientRect().top;
+  if(Math.abs(delta)>2 && Math.abs(delta)<feed.clientHeight)
+   el.animate([{translate:"0 "+delta+"px"},{translate:"0 0"}],{duration:380,easing:"cubic-bezier(.22,.8,.25,1)"});
+ }
+}
+function controls(){
+ const n=data.items.length;
+ $("play").innerHTML=icon(playing?"pause":pos===n?"replay":"play");
+ $("play").title=playing?"Pause (Space)":pos===n?"Restart (Space)":"Play (Space)";
+ $("play").setAttribute("aria-label",$("play").title);
+ $("back").disabled=pos<=1;$("next").disabled=pos>=n;
+ $("seek").max=n;$("seek").value=pos;$("seek").style.setProperty("--pct",((pos-1)/Math.max(1,n-1)*100)+"%");
+ $("count").textContent=pos+" / "+n;
+ $("exitPlay").innerHTML=icon("close")+"<span>"+(demo?"Rooms":"Exit replay")+"</span>";
+}
+function schedule(){
+ clearTimeout(timer);
+ if(!playing)return;
+ const m=data.items[pos-1],size=(m.answer||m.text||"").length;
+ timer=setTimeout(()=>seek(pos+1,true),Math.min(19000,1900+size*43)/speed);
+}
+function seek(n,play=false){
+ pos=Math.max(1,Math.min(data.items.length,n));playing=play&&pos<data.items.length;
+ stick=true;draw(true);schedule();
+}
+function canReplay(room){
+ return room?.items.length && !room.items.some(i=>i.status==="running"||i.status==="pending");
+}
+function replay(){
+ if(!canReplay(data))return;
+ playback=true;previous.clear();chat.replaceChildren();seek(1,true);
+}
+$("play").onclick=()=>seek(pos===data.items.length?1:pos,!playing);
+$("back").onclick=()=>seek(pos-1);
+$("next").onclick=()=>seek(pos+1);
+$("seek").oninput=e=>seek(+e.target.value);
+$("speed").onclick=()=>{speed=({1:1.5,1.5:2,2:.5,.5:.75,.75:1})[speed];$("speed").textContent=speed+"×";schedule()};
+$("again").onclick=replay;
+$("exitPlay").onclick=()=>demo?openRooms():selectRoom(current);
+// Draw a static character landscape in the margins. This is plain preformatted text.
+function typesetMargins(){
+ const columns=224, height=50, ramp="  ..::--=+*#%@";
+ const lines=[];
+ for(let j=0;j<height;j++){
+  let line="";
+  for(let i=0;i<columns;i++){
+   const x=i/columns, y=1-j/height;
+   const edge=Math.abs(x*2-1);
+   const h=0.055+0.7*Math.pow(edge,2.5)+0.07*Math.sin(12*x+1.2)+0.032*Math.cos(24*x);
+   const depth=h-y;
+   const ripple=Math.sin(38*depth+4*Math.sin(13*x+8*y)+2*Math.sin(28*x-3*y));
+   const grain=Math.sin(i*63.31+j*31.47)*0.07;
+   const weight=0.32+0.38*depth+0.28*ripple+0.11*Math.cos(22*x+17*y)+grain;
+   line+=depth<0?" ":ramp[Math.min(ramp.length-1,Math.max(0,Math.round(weight*ramp.length)))];
+  }
+  lines.push(line);
+ }
+ $("landscape").textContent=lines.join("\n");
+}
+typesetMargins();
+const themes=Array.from($("theme").options,o=>o.value);
+let theme="paper",scale=100;
+function refreshReading(){
+ document.body.classList.remove(...themes);
+ document.body.classList.add(theme);
+ $("theme").value=theme;
+ $("scale").textContent=scale+"%";
+ $("smaller").disabled=scale<=90;
+ $("larger").disabled=scale>=150;
+ document.body.style.setProperty("--scale",scale/100);
+ const url=new URL(location.href);
+ url.searchParams.delete("sky");
+ if(theme==="paper")url.searchParams.delete("theme");else url.searchParams.set("theme",theme);
+ if(scale===100)url.searchParams.delete("size");else url.searchParams.set("size",scale);
+ history.replaceState(null,"",url);
+ fitFrame();
+ if(stick)goEnd();
+}
+function changeSize(increment){
+ scale=increment?Math.min(150,Math.max(90,scale+increment)):100;
+ refreshReading();
+}
+$("smaller").onclick=()=>changeSize(-10);
+$("larger").onclick=()=>changeSize(10);
+$("scale").onclick=()=>changeSize(0);
+$("theme").onchange=()=>{theme=$("theme").value;refreshReading()};
+function camera(){
+ const on=document.body.classList.toggle("focus");
+ $("focus").innerHTML=icon(on?"shrink":"focus");
+ $("focus").setAttribute("aria-pressed",on);
+ const url=new URL(location.href);
+ if(on)url.searchParams.set("camera","1");else url.searchParams.delete("camera");
+ history.replaceState(null,"",url);
+ $("focus").title=on?"Leave camera mode (F)":"Camera mode (F)";
+ if(on)document.activeElement.blur();
+ requestAnimationFrame(()=>{fitFrame();goEnd()});
+}
+$("focus").onclick=camera;
+document.addEventListener("keydown",e=>{
+ if($("challengeDialog").open||$("drawer").open||e.target.matches("textarea,input,select")||$("reading").matches(":popover-open")||e.metaKey||e.altKey||e.ctrlKey)return;
+ if(e.key.toLowerCase()==="b"){theme=themes[(themes.indexOf(theme)+1)%themes.length];refreshReading();return}
+ if(["+","=","-","0"].includes(e.key)){changeSize(e.key==="0"?0:e.key==="-"?-10:10);return}
+ if(e.key.toLowerCase()==="j"&&current&&!playback){
+  if(document.body.classList.contains("focus"))camera();
+  $("note").focus();return;
+ }
+ if(e.key.toLowerCase()==="f"||e.key==="Escape"&&document.body.classList.contains("focus"))camera();
+ else if(playback){
+  if(e.code==="Space" && (!e.target.matches("button") || document.body.classList.contains("focus"))){e.preventDefault();$("play").click()}
+  if(e.key==="ArrowLeft")seek(pos-1);
+  if(e.key==="ArrowRight")seek(pos+1);
+ }
+});
+
+async function api(path,body){
+ const reply=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json","X-Council-Token":"__TOKEN__"},body:JSON.stringify(body)}:{});
+ const out=await reply.json();
+ if(!reply.ok)throw Error(out.error||"Request failed");
+ return out;
+}
+function listRooms(){
+ const query=$("search").value.trim().toLowerCase();
+ const fragment=document.createDocumentFragment();
+ for(const r of rooms){
+  if(![r.name,r.title,r.host,...r.seats].join(" ").toLowerCase().includes(query))continue;
+  const button=document.createElement("button");
+  button.className=r.id===current?"selected":"";
+  button.innerHTML=(r.working.length?'<i class="liveDot"></i>':"")+esc(titleOf(r))+"<small>"+[r.host||"host",...r.seats].map(k=>names[seat(k)]).join(" · ")+" &nbsp; "+esc(new Date(r.changed*1000).toLocaleDateString())+"</small>";
+  button.onclick=()=>selectRoom(r.id);fragment.append(button);
+ }
+ if(!fragment.childNodes.length)fragment.append(query?"No matches":"No rooms yet");
+ $("list").replaceChildren(fragment);
+}
+async function loadRooms(){
+ try{rooms=(await api("/api/rooms")).rooms;listRooms()}catch{toast("Can’t load rooms. Check the Watch server.")}
+}
+function openRooms(){
+ if(playing)seek(pos);
+ $("search").value="";listRooms();$("drawer").showModal();loadRooms();
+}
+$("roomsBtn").onclick=openRooms;
+$("search").oninput=listRooms;
+$("close").onclick=()=>$("drawer").close();
+$("sampleBtn").onclick=()=>selectRoom("",true);
+$("drawer").onclick=e=>{if(e.clientX>$("drawer").getBoundingClientRect().right)$("drawer").close()};
+const drafts=new Map();
+function selectRoom(id,isDemo=false,replayOnLoad=false){
+ autoReplay=replayOnLoad;
+
+ if(current)drafts.set(current,$("note").value);
+ epoch++;current=id;busy=false;armedUntil=0;$("stop").textContent="Stop";$("drawer").close();clearTimeout(timer);
+ $("note").value=drafts.get(id)||"";$("note").oninput();
+ version="";data=null;online=true;demo=isDemo;playback=playing=false;stick=true;previous.clear();chat.replaceChildren();
+ for(const k of ["again","composer","hint","stop","player","jump","toast"])$(k).hidden=true;
+ history.replaceState(null,"",demo?(location.search.includes("camera")?"?demo=1&camera=1":"?demo=1"):id?"?room="+encodeURIComponent(id)+(autoReplay?"&replay=1":"")+(document.body.classList.contains("focus")||location.search.includes("camera")?"&camera=1":""):"/");
+ refreshReading();
+ if(demo){data=sample;replay();return}
+ $("title").textContent=id?"Opening room…":"Council Live";$("mode").textContent="";
+ $("status").textContent=id?"Connecting":"Ready";$("status").className="status";
+ if(id)loadRoom();
+ else{
+  chat.innerHTML='<div class="empty">Start a Council conversation to see it here.<button id="demo">Play the demo</button></div>';
+  $("demo").onclick=()=>selectRoom("",true);
+ }
+}
+async function loadRoom(){
+ if(!current||playback||busy)return;
+ const request=epoch;busy=true;
+ try{
+  const d=await api("/api/room?"+new URLSearchParams({id:current,v:version}));
+  if(epoch!==request||playback)return;
+  const reconnect=!online;online=true;
+  if(!d.same){
+   version=d.v;data=d;draw(!reconnect);
+   if(autoReplay && canReplay(data)){autoReplay=false;replay()}
+  }else if(reconnect)draw(false);
+ }catch(e){
+  if(request!==epoch||playback)return;
+  online=false;$("status").textContent="Offline";$("status").className="status off";
+  if(!data)$("title").textContent=e.message==="no such room"?"Waiting for room…":"Reconnecting…";
+ }finally{if(epoch===request)busy=false}
+}
+const challengeDialog=$("challengeDialog");
+function showContext(context){
+ const {selected,discussion,omitted}=context;
+ const label=entry=>"Speaker "+entry.speaker+(entry.phase?" · "+entry.phase:"");
+ $("claimLabel").textContent=label(selected);
+ $("claim").innerHTML=format(selected.text);
+ const n=discussion.length;
+ $("challengeContext").hidden=!n;
+ if(!n)return;
+ $("contextLabel").textContent="Context · "+n+" earlier message"+(n===1?"":"s");
+ const turns=$("contextTurns");
+ turns.replaceChildren();
+ if(omitted){
+  const note=document.createElement("small");
+  note.textContent=omitted+" earlier message"+(omitted===1?" was":"s were")+" left out.";
+  turns.append(note);
+ }
+ for(const item of discussion){
+  const title=document.createElement("strong"), words=document.createElement("div");
+  title.textContent=label(item);
+  words.innerHTML=format(item.text);
+  turns.append(title,words);
+ }
+}
+$("challengeContext").ontoggle=()=>{
+ if($("challengeContext").open)$("contextTurns").scrollTop=0;
+};
+let challengeTarget=null, offer=null, checking=0, sending=false;
+chat.addEventListener("click",async e=>{
+ const button=e.target.closest(".challenge");
+ if(!button||!current||playback)return;
+ challengeTarget=data.items.find(item=>item.key===button.dataset.key)?.challenge;
+ if(!challengeTarget)return;
+ const check=++checking;
+ offer=null;
+ $("claimSpeaker").textContent=challengeTarget.speaker;
+ $("claimLabel").textContent="";
+ $("claim").innerHTML=format(challengeTarget.quote);
+ $("challengeContext").open=false;
+ $("challengeContext").hidden=true;
+ $("contextTurns").replaceChildren();
+ $("concern").value="";
+ $("challengeError").hidden=true;
+ $("sendChallenge").disabled=true;
+ $("sendChallenge").textContent="Checking availability…";
+ $("challengeHint").textContent="Looking for a reviewer outside this conversation…";
+ challengeDialog.showModal();
+ challengeDialog.scrollTop=0;
+ $("claim").scrollTop=0;
+ try{
+  const route=await api("/api/challenge/preview",{id:current,target:challengeTarget,previewContext:true});
+  if(check!==checking||!challengeDialog.open)return;
+  showContext(route.context);
+  offer=route.offer;
+  const name=names[route.seat];
+  $("challengeHint").textContent=(route.fallback?"No outside reviewer is available. A fresh "+name+" session":name)+
+   " will use "+(route.context.discussion.length?"this context":"the selected message")+" to weigh both sides or test the claim. One read-only call.";
+  $("sendChallenge").innerHTML='<svg class="seatMark '+seat(route.seat)+'" viewBox="0 0 24 24" aria-hidden="true"><use href="#'+seat(route.seat)+'"/></svg>'+
+   (route.fallback?"Ask "+name+" in a fresh session":"Invite "+name);
+  $("sendChallenge").disabled=false;
+ }catch(err){
+  if(check!==checking)return;
+  $("challengeHint").textContent="";
+  $("challengeError").textContent=err.message;
+  $("challengeError").hidden=false;
+  $("sendChallenge").textContent="No reviewer available";
+ }
+});
+$("dismissChallenge").onclick=()=>challengeDialog.close();
+challengeDialog.oncancel=e=>{if(sending)e.preventDefault()};
+$("challengeForm").onsubmit=async e=>{
+ e.preventDefault();
+ if(!current||playback||!challengeTarget||!offer||sending)return;
+ sending=true;
+ $("sendChallenge").disabled=$("dismissChallenge").disabled=$("concern").disabled=true;
+ try{
+  await api("/api/challenge",{id:current,target:challengeTarget,text:$("concern").value.trim(),offer});
+  challengeDialog.close();
+  stick=true;version="";loadRoom();
+ }catch(err){
+  $("challengeError").textContent=err.message||"Check the room before trying again.";
+  $("challengeError").hidden=false;
+  $("sendChallenge").textContent="Check the room";
+ }finally{
+  sending=false;offer=null;
+  $("dismissChallenge").disabled=$("concern").disabled=false;
+ }
+};
+$("note").oninput=()=>{
+ const field=$("note");field.style.height="auto";field.style.height=Math.max(29,Math.min(125,field.scrollHeight))+"px";
+ $("send").disabled=!field.value.trim();
+};
+$("note").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("composer").requestSubmit()}};
+$("composer").onsubmit=async e=>{
+ e.preventDefault();
+ const text=$("note").value.trim(),request=epoch;
+ if(!text||playback||!current||$("send").disabled)return;
+ $("send").disabled=true;
+ try{
+  await api("/api/say",{id:current,text});
+  if(epoch!==request)return;
+  if($("note").value.trim()===text)$("note").value="";
+  stick=true;version="";loadRoom();
+ }catch{toast("Note not sent. Your draft is still here.")}
+ finally{$("note").oninput()}
+};
+$("stop").onclick=async()=>{
+ if(!current||playback)return;
+ if(Date.now()>armedUntil){
+  armedUntil=Date.now()+4000;$("stop").textContent="Confirm stop";
+  setTimeout(()=>{if(Date.now()>=armedUntil)$("stop").textContent="Stop"},4050);return;
+ }
+ armedUntil=0;$("stop").textContent="Stop";
+ try{
+  const result=await api("/api/stop",{id:current});
+  toast(result.ok?"Stopped the running round.":result.detail||"No running round to stop.");
+  version="";loadRoom();
+ }catch{toast("Couldn’t confirm the stop. Check the host.")}
+};
+async function start(){
+ const args=new URLSearchParams(location.search);
+ theme=args.has("sky")?"sky":themes.includes(args.get("theme"))?args.get("theme"):"paper";
+ const size=Number(args.get("size"));
+ if(size>=90 && size<=150 && size%10===0)scale=size;
+ refreshReading();
+ if(args.has("demo")){
+  selectRoom("",true);
+  if(args.has("camera"))camera();
+ }
+ else if(args.has("room")){
+  selectRoom(args.get("room"),false,args.has("replay"));
+  if(args.has("camera"))camera();
+ }
+ else{await loadRooms();if(!epoch)selectRoom(rooms[0]?.id||"")}
+ setInterval(loadRoom,900);
+ setInterval(async()=>{
+  if(!current&&!demo){await loadRooms();if(!current&&!demo&&rooms.length)selectRoom(rooms[0].id)}
+ },3000);
+ document.fonts.ready.then(()=>{fitFrame();if(stick)goEnd()});
+}
+start();
+</script>
+</body>
+</html>
