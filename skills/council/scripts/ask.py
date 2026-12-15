@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Jury: send one brief to one outside agent and save what comes back. Python 3.10+.
+"""Council: send one brief to one outside agent and save what comes back. Python 3.10+.
 
     python ask.py <seat> --brief brief.md [options]      first round (starts a conversation)
     python ask.py --run-dir <folder> --brief next.md     next round (same conversation)
@@ -31,7 +31,6 @@ says whether the conversation can take another round. Nothing is retried.
 Pass full paths; a relative path is resolved from the folder the script is run in.
 """
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -69,8 +68,12 @@ class Fail(Exception):
 
 
 CONFIG = {}     # saved first-use choices, loaded in main()
-jury_home = plan_runner.jury_home
+council_home = plan_runner.council_home
 load_config = plan_runner.load_config
+slug = plan_runner.slug
+room_folder = plan_runner.room_folder
+join_room = plan_runner.join_room
+take_notes = plan_runner.take_notes
 
 
 def guest_setup(a):
@@ -117,10 +120,6 @@ def load_json(path, default=None):
         return default
 
 
-def slug(s):
-    return re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-")[:40] or "ask"
-
-
 def kill_tree(proc):
     """Kill the process and its children. Returns True when it is known to be gone."""
     killed = False
@@ -146,11 +145,11 @@ def kill_tree(proc):
         return False
 
 
-def run(cmd, cwd, stdin_path, events_path, stderr_path, timeout):
+def run(cmd, cwd, stdin_path, events_path, stderr_path, timeout, *, child_env=None):
     """Run cmd with stdout/stderr going to files. Returns (exit_code, problem, seconds)."""
     t0 = time.time()
     kw = {} if WINDOWS else {"start_new_session": True}
-    kw["env"] = {**os.environ, "JURY_GUEST": "1"}   # stops this runner being started from inside a guest
+    kw["env"] = {**(child_env or os.environ), "COUNCIL_GUEST": "1", "JURY_GUEST": "1"}
     # The brief is given as a file handle, not written through a pipe, so a child that never
     # reads its input cannot block us before the timeout starts counting.
     stdin = open(stdin_path, "rb") if stdin_path else subprocess.DEVNULL
@@ -158,6 +157,14 @@ def run(cmd, cwd, stdin_path, events_path, stderr_path, timeout):
         with open(events_path, "wb") as out, open(stderr_path, "wb") as err:
             proc = subprocess.Popen(cmd, cwd=cwd, stdout=out, stderr=err, stdin=stdin, **kw)
             try:
+                # Watch stops only the guest. The host runner still records failure and delivers notes.
+                lock = Path(events_path).parent / "round.lock"
+                if lock.is_file():
+                    try:
+                        lock.write_text(str(proc.pid), encoding="utf-8")
+                    except OSError:
+                        kill_tree(proc)
+                        raise
                 proc.wait(timeout=timeout)
                 return proc.returncode, None, time.time() - t0
             except subprocess.TimeoutExpired:
@@ -592,7 +599,9 @@ def claude_round(a, meta, n, files):
         cmd += ["--effort", effort]
     if meta.get("session_id"):
         cmd += ["--resume", meta["session_id"]]
-    code, problem, secs = run(cmd, cwd, files["brief"], files["events"], files["stderr"], a.timeout)
+    env = plan_runner.provider_env("claude", prefix, CONFIG, windows_claude_login=a.windows_claude_login)
+    code, problem, secs = run(cmd, cwd, files["brief"], files["events"], files["stderr"], a.timeout,
+                              child_env=env)
     out = {"code": code, "problem": problem, "seconds": secs, "session_id": None,
            "model": model, "effort": effort, "requested_model": model, "model_source": "requested"}
     res = None
@@ -643,58 +652,13 @@ def take_lock(run_dir):
     lock = run_dir / "round.lock"
     try:
         fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        os.write(fd, str(os.getpid()).encode())
+        os.write(fd, b"starting")
         os.close(fd)
     except FileExistsError:
         raise Fail(f"another round is running in {run_dir}, or an earlier one left round.lock behind (a crash, or "
                    "a guest that could not be confirmed killed). Check for a leftover guest process, then delete "
                    "that file.")
     return lock
-
-
-def room_folder(name):
-    return jury_home() / "rooms" / slug(name)
-
-
-def join_room(name, run_dir, host=None):
-    """Put this conversation in a room: every conversation on one task, shown as one chat by `watch.py`.
-
-    Each conversation adds its own small file, so two guests started at the same moment cannot
-    overwrite each other.
-    """
-    folder = room_folder(name)
-    (folder / "runs").mkdir(parents=True, exist_ok=True)
-    about = folder / "room.json"
-    room = load_json(about, None)
-    if not isinstance(room, dict):
-        room = {"name": name, "created": datetime.now().isoformat(timespec="seconds")}
-    if host and room.get("host") != host:
-        room["host"] = host
-    about.write_text(json.dumps(room, indent=1), encoding="utf-8")
-    (folder / "runs" / f"{slug(Path(run_dir).name)}-{hashlib.sha256(fwd(run_dir).encode()).hexdigest()[:6]}.txt").write_text(
-        fwd(run_dir), encoding="utf-8")
-    return folder
-
-
-def take_notes(room):
-    """Notes the user left in the room from the live viewer (`watch.py`), oldest first.
-
-    Each note is handed to the host once: after it is read it moves to inbox/seen/.
-    """
-    inbox = room_folder(room) / "inbox"
-    notes = []
-    if not inbox.is_dir():
-        return notes
-    for note in sorted(inbox.glob("*.md")):
-        try:
-            text = note.read_text(encoding="utf-8", errors="replace").strip()
-            (inbox / "seen").mkdir(exist_ok=True)
-            note.replace(inbox / "seen" / note.name)
-        except Exception:
-            continue
-        if text:
-            notes.append(text)
-    return notes
 
 
 def say(a):
@@ -732,9 +696,20 @@ def work(a):
         raise Fail(f"unknown seat '{a.seat}'; name one of: codex, gemini, claude")
     if a.own and a.locked:
         raise Fail("--own and --locked are opposites; pass one")
-    # The saved guest may be the host's own family: a fresh copy with none of the conversation.
+    # A named or verified guest wins. A direct first Ask can discover a guest
+    # from local sign-in checks without calling every model or changing preferences.
     seat_asked = ALIASES.get((a.seat or "").lower()) or plan_runner.saved_guest(CONFIG, a.host)
+    choices = CONFIG.get("default_guest")
+    pinned = isinstance(choices, dict) and a.host in choices
+    if (not seat_asked and a.host and not pinned and not CONFIG.get("checked") and not a.standalone
+            and (not a.run_dir or not (Path(a.run_dir) / "meta.json").exists())):
+        seat_asked = plan_runner.seats_report(a.host)["suggested_default_guest"]
 
+    if a.windows_claude_login is not None and (not a.standalone or seat_asked != "claude"):
+        raise Fail("--windows-claude-login is only for a standalone Claude challenge")
+    if a.standalone and (not a.seat or a.write or a.room or a.read or a.allow or a.image or
+                         (a.run_dir and (Path(a.run_dir) / "meta.json").exists())):
+        raise Fail("--standalone needs a named seat and a fresh read-only run")
     if a.run_dir:
         run_dir = Path(a.run_dir).resolve()
         seat_new = None
@@ -744,7 +719,7 @@ def work(a):
             raise Fail("name a seat (codex, gemini or claude), or pass --host to use the saved default guest; "
                        "`runner.py seats` shows what is installed and saved")
         now = datetime.now()
-        run_dir = (jury_home() / "runs" / now.strftime("%Y%m%d") /
+        run_dir = (council_home() / "runs" / now.strftime("%Y%m%d") /
                    f"{now.strftime('%H%M%S')}-{seat_new}-{slug(a.label or brief_src.stem)}-{secrets.token_hex(2)}")
     run_dir.mkdir(parents=True, exist_ok=True)
 
@@ -753,6 +728,7 @@ def work(a):
     lock = take_lock(run_dir)
     keep_lock = False
     try:
+        (run_dir / "host.pid").write_text(str(os.getpid()), encoding="utf-8")
         meta_path = run_dir / "meta.json"
         if meta_path.is_file():
             meta = load_json(meta_path)
@@ -772,7 +748,7 @@ def work(a):
             if not seat:
                 raise Fail("name a seat (codex, gemini or claude), or pass --host to use the saved default guest; "
                            "`runner.py seats` shows what is installed and saved")
-            if any(x.name != "round.lock" for x in run_dir.iterdir()):
+            if any(x.name not in ("round.lock", "host.pid") for x in run_dir.iterdir()):
                 raise Fail(f"{run_dir} is not empty and holds no run record; give a new or empty folder for a new run")
             cwd = Path(a.cwd or os.getcwd())
             if not cwd.is_dir():
@@ -790,7 +766,7 @@ def work(a):
                        f"(it accepts: {', '.join(sorted(ALLOW[seat])) or 'nothing'})")
         if (a.locked or a.own) and not a.write:
             raise Fail("--locked and --own only apply to a write round; a read round is always locked down")
-        # JURY-01: nothing that widens a round goes with --locked.
+        # COUNCIL-01: nothing that widens a round goes with --locked.
         widening = [x for x in a.allow if x in ("shell", "project-writes", "images", "web")]
         if a.locked and widening:
             raise Fail(f"--locked and --allow {', '.join(widening)} are opposites; pass one")
@@ -807,7 +783,7 @@ def work(a):
         if automatic:
             # A folder outside every project: safe for any seat, and the only confined choice for gemini.
             write = meta.get("auto_write_dir") or str(
-                jury_home() / "out" /
+                council_home() / "out" /
                 f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{seat}-{slug(a.label or brief_src.stem)}-{secrets.token_hex(2)}")
         elif a.write:
             write = a.write
@@ -850,7 +826,12 @@ def work(a):
         prev_session = meta.get("session_id")
         if a.room or not meta.get("room"):
             meta["room"] = slug(a.room or run_dir.name)
-        join_room(meta["room"], run_dir, a.host)
+        if a.back_and_forth:
+            meta["dialogue"] = True
+        if not a.standalone:
+            join_room(meta["room"], run_dir, a.host)
+        else:
+            meta["room"] = None
         write_meta(meta_path, meta)        # folders are on record before the guest starts, whatever happens next
         try:
             r = ROUND[seat](a, meta, n, files)
@@ -906,7 +887,7 @@ def work(a):
             meta["model"] = a.model or meta.get("model") or r.get("requested_model")
             meta["effort"] = a.effort or meta.get("effort") or r.get("effort")
 
-        entry = {"round": n, "when": datetime.now().isoformat(timespec="seconds"),
+        entry = {"round": n, "when": datetime.now().isoformat(timespec="milliseconds"),
                  "mode": "write" if a.write else "read", "write_dir": fwd(a.write) if a.write else None,
                  "writable_area": r.get("writable_area") or (fwd(a.write) if a.write else None),
                  "allow": a.allow, "ok": ok, "error": error, "warning": warning,
@@ -917,6 +898,7 @@ def work(a):
         meta["rounds"].append(entry)
         write_meta(meta_path, meta)
     finally:
+        (run_dir / "host.pid").unlink(missing_ok=True)
         if not keep_lock:
             try:
                 lock.unlink()
@@ -936,7 +918,7 @@ def work(a):
             "guest_setup": guest_setup(a),
             "seconds": entry["seconds"], "usage": entry["usage"],
             "note": entry["note"], "warning": warning, "error": error,
-            "room": meta["room"], "user_notes": take_notes(meta["room"]) or None}
+            "room": meta["room"], "user_notes": None if a.standalone else (take_notes(meta["room"]) or None)}
 
 
 NAMES = {"claude": "Claude Code", "codex": "Codex", "gemini": "Antigravity (Gemini)"}
@@ -949,7 +931,7 @@ def check(a, parse):
     login). This does. What it finds is saved, so a tool that failed is not offered as a guest.
     """
     before = plan_runner.seats_report(a.host)["seats"]
-    base = jury_home() / "checks" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    base = council_home() / "checks" / datetime.now().strftime("%Y%m%d-%H%M%S")
     place = base / "empty"
     place.mkdir(parents=True, exist_ok=True)
     brief = base / "brief.md"
@@ -958,7 +940,7 @@ def check(a, parse):
 
     def one(seat):
         try:
-            out = work(parse([seat, "--brief", str(brief), "--run-dir", str(base / seat), "--cwd", str(place),
+            out = work(parse([seat, "--standalone", "--brief", str(brief), "--run-dir", str(base / seat), "--cwd", str(place),
                               "--timeout", str(a.timeout or 180)]))
             found[seat] = {"works": bool(out["ok"]), "model": out.get("model"), "seconds": out.get("seconds"),
                            "error": out.get("error")}
@@ -974,17 +956,16 @@ def check(a, parse):
     for t in threads:
         t.join()
 
-    config = load_config()
-    checked = config.get("checked") if isinstance(config.get("checked"), dict) else {}
+    config = load_config(for_update=True)
+    # Replace the last results as one snapshot. A removed CLI must not remain
+    # the automatic choice just because it answered on an earlier installation.
+    checked = {}
     when = datetime.now().isoformat(timespec="seconds")
     for seat, result in found.items():
         checked[seat] = {"works": result["works"], "when": when,
                          "error": (result.get("error") or "")[:300] or None}
     config["checked"] = checked
-    home = jury_home()
-    temp = home / f"config.{os.getpid()}.{secrets.token_hex(4)}.tmp"
-    temp.write_text(json.dumps(config, indent=2), encoding="utf-8")
-    os.replace(temp, home / "config.json")
+    plan_runner.save_config(config)
 
     report = plan_runner.seats_report(a.host)
     summary = []
@@ -1012,6 +993,11 @@ def main(argv=None):
     ap.add_argument("--brief", help="file holding the whole message for this round")
     ap.add_argument("--room", help="name of the task this conversation belongs to. Conversations with the same room "
                                    "show as one chat in the live viewer (watch.py). Default: a room of its own.")
+    ap.add_argument("--standalone", action="store_true", help="One fresh read without joining a room or collecting its notes.")
+    ap.add_argument("--windows-claude-login", action=argparse.BooleanOptionalAction,
+                    help="Override the saved Windows login preference for this standalone Claude review.")
+    ap.add_argument("--back-and-forth", action="store_true", help="Label this conversation in Watch from round one.")
+    ap.add_argument("--notes", action="store_true", help="Collect queued notes for --room without calling a guest.")
     ap.add_argument("--say", help="file holding a message of your own to post in the room (your take, your verdict). "
                                   "No guest is called. Needs --room or --run-dir.")
     ap.add_argument("--check", action="store_true",
@@ -1027,7 +1013,7 @@ def main(argv=None):
                     help="extra abilities, each needing the user's OK. "
                          "gemini: images, web, shell, project-writes. claude: shell. (repeatable)")
     ap.add_argument("--host", choices=("claude", "codex", "gemini"),
-                    help="the provider the user is talking to; with no seat named, its saved default guest is used")
+                    help="the host. If no guest is named, use its saved choice or discover one.")
     ap.add_argument("--own", action="store_true",
                     help="write round with the user's own setup for that tool (connectors, MCP servers, skills), "
                          "whatever was saved at setup. Needs the user's OK.")
@@ -1043,13 +1029,17 @@ def main(argv=None):
     if not checking:
         a.timeout = a.timeout or 1500
 
-    if os.environ.get("JURY_GUEST"):
-        print(json.dumps({"ok": False, "error": "this agent was itself called as a jury guest, and a guest "
+    if (os.environ.get("COUNCIL_GUEST") or os.environ.get("JURY_GUEST")):
+        print(json.dumps({"ok": False, "error": "this agent was itself called as a council guest, and a guest "
                                                 "does not call other agents. Answer the brief yourself."}))
         return 2
     try:
         if checking:
             out = check(a, ap.parse_args)
+        elif a.notes:
+            if not a.room or a.say or a.brief:
+                raise Fail("--notes needs --room and no brief or message")
+            out = {"ok": True, "room": slug(a.room), "user_notes": take_notes(a.room)}
         elif a.say:
             out = say(a)
         elif not a.brief:

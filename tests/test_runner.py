@@ -10,10 +10,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("runner", ROOT / "skills/jury/scripts/runner.py")
+SPEC = importlib.util.spec_from_file_location("runner", ROOT / "skills/council/scripts/runner.py")
 runner = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(runner)
 SESSION = "12345678-1234-4567-8123-123456789abc"
@@ -99,12 +99,12 @@ class RunnerTests(unittest.TestCase):
         self.plan = self.root / "custom plan.md"
         self.plan.write_text("# Work order\nKeep the original until the copy is verified.\n", encoding="utf-8")
         self.artifacts = self.root / "runs"
-        # Saved first-use choices live under JURY_HOME; never read the developer's own.
-        self.home = self.root / "jury-home"
-        isolate = patch.dict(os.environ, {"JURY_HOME": str(self.home)})
+        # Saved first-use choices live under COUNCIL_HOME; never read the developer's own.
+        self.home = self.root / "council-home"
+        isolate = patch.dict(os.environ, {"COUNCIL_HOME": str(self.home)})
         isolate.start()
         self.addCleanup(isolate.stop)
-        os.environ.pop("JURY_GUEST", None)  # restored by the patch above; set when a guest runs this suite
+        os.environ.pop("COUNCIL_GUEST", None)  # restored by the patch above; set when a guest runs this suite
         self.cli = self.root / "fake_cli.py"
         self.cli.write_text(FAKE_CLI)
         self.git("init", "-q")
@@ -128,6 +128,7 @@ class RunnerTests(unittest.TestCase):
              patch.dict(os.environ, {"FAKE_CASE": case, "FAKE_PLAN": str(self.plan)}), \
              contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
             code = runner.main(args)
+        self.last_output = output.getvalue()
         new = set(self.artifacts.glob("*/result.json")) - old if self.artifacts.exists() else set()
         path = next(iter(new)) if new else None
         return code, json.loads(path.read_text()) if path else None, path, error.getvalue()
@@ -150,6 +151,41 @@ class RunnerTests(unittest.TestCase):
                 self.assertEqual(record["plan_sha256"], runner.digest(self.plan.read_bytes()))
                 self.assertIn(str(self.plan), (path.parent / "prompt.txt").read_text())
                 self.assertEqual(record["response"]["verdict"], "APPROVED")
+
+    def test_watch_follows_a_review_revision_build_and_inspection(self):
+        spec = importlib.util.spec_from_file_location("watch", ROOT / "skills/council/scripts/watch.py")
+        watch = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(watch)
+        room = self.home / "rooms" / "copy"
+        inbox = room / "inbox"
+        inbox.mkdir(parents=True)
+        (inbox / "n.md").write_text("Check Windows too", encoding="utf-8")
+        code, record, first, _ = self.invoke(case="revise", extra=["--room", "copy", "--message", "Is it safe?"])
+        self.assertEqual(code, 0, record)
+        self.assertIn("Check Windows too", self.last_output)
+        self.assertNotIn("user_notes", record)
+        self.assertNotIn("Check Windows too", (first.parent / "prompt.txt").read_text())
+        self.assertIn("Is it safe?", (first.parent / "prompt.txt").read_text())
+        code, record, approved, _ = self.invoke(extra=["--resume", str(first), "--message", "I fixed the order."])
+        self.assertEqual(code, 0, record)
+        self.assertNotIn("Check Windows too", self.last_output)
+        self.assertEqual(record["room"], "copy")
+        code, record, _, _ = self.invoke(mode="build", case="build",
+                                        extra=["--builder", "codex", "--room", "copy",
+                                               "--approval", str(approved), "--proof", "unit tests"])
+        self.assertEqual(code, 0, record)
+        code, record, _, _ = self.invoke(mode="inspect", extra=["--base", self.base, "--room", "copy",
+                                                               "--builder", "codex", "--inspector", "claude"])
+        self.assertEqual(code, 0, record)
+        state = watch.room_state(room)
+        self.assertEqual(state["working"], [])
+        self.assertNotIn("Keep the original until", json.dumps(state))
+        turns = [m for m in state["items"] if m["type"] == "turn"]
+        self.assertEqual([m["phase"] for m in turns], ["review", "review", "build", "inspect"])
+        self.assertEqual([m["verdict"] for m in turns], ["REVISE", "APPROVED", None, "APPROVED"])
+        self.assertEqual(turns[0]["review"]["findings"][0]["id"], "R1")
+        self.assertEqual(turns[2]["answer"], "Built; proof passed.")
+        self.assertEqual(turns[-1]["seat"], "claude")
 
     def test_unpinned_and_explicit_model_selection(self):
         for provider in runner.PROVIDERS:
@@ -471,7 +507,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("outside", error)
 
-    # --- Jury: a third family (Gemini through Antigravity), saved choices, connectors ---
+    # --- Council: a third family (Gemini through Antigravity), saved choices, connectors ---
 
     def configure(self, **values):
         self.home.mkdir(parents=True, exist_ok=True)
@@ -596,7 +632,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(record["roles"]["inspector"], "codex")
 
     def test_a_guest_cannot_call_guests_and_children_are_marked(self):
-        with patch.dict(os.environ, {"JURY_GUEST": "1"}):
+        with patch.dict(os.environ, {"COUNCIL_GUEST": "1"}):
             code, record, _, error = self.invoke()
             self.assertEqual((code, record), (1, None))
             self.assertIn("guest", error)
@@ -604,12 +640,12 @@ class RunnerTests(unittest.TestCase):
         with patch.object(runner.subprocess, "Popen", wraps=runner.subprocess.Popen) as popen:
             self.invoke()
         launches = [call for call in popen.call_args_list if call.kwargs.get("stdin") == subprocess.PIPE]
-        self.assertEqual(launches[-1].kwargs["env"]["JURY_GUEST"], "1")
+        self.assertEqual(launches[-1].kwargs["env"]["COUNCIL_GUEST"], "1")
 
     def test_old_runner_path_forwards_to_the_moved_runner(self):
         stub = ROOT / "skills/claudex-loop/scripts/runner.py"
         result = subprocess.run([sys.executable, str(stub), "roles", "--host", "claude"],
-                                capture_output=True, text=True, env={**os.environ, "JURY_HOME": str(self.home)})
+                                capture_output=True, text=True, env={**os.environ, "COUNCIL_HOME": str(self.home)})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["reviewer"], "codex")
 
@@ -643,6 +679,203 @@ class RunnerTests(unittest.TestCase):
              contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
             code = runner.main(list(args))
         return code, output.getvalue(), error.getvalue()
+
+    def test_windows_claude_login_only_targets_the_native_cli_for_the_current_user(self):
+        name = "CLAUDE_CODE_OAUTH_TOKEN"
+        native = self.root / ".local" / "bin" / "claude.exe"
+        native.parent.mkdir(parents=True, exist_ok=True)
+        native.touch()
+        registry = MagicMock(REG_SZ=1, REG_EXPAND_SZ=2)
+        registry.QueryValueEx.return_value = ("fictional-login", 1)
+        with patch.object(sys, "platform", "win32"), patch.object(Path, "home", return_value=self.root), \
+             patch.dict(sys.modules, {"winreg": registry}), patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(runner.windows_claude_env(["other/claude.exe"]))
+            self.assertIsNone(runner.windows_claude_env(["node", str(native)]))
+            for variable in (name, "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_CONFIG_DIR"):
+                with patch.dict(os.environ, {variable: "explicit"}):
+                    self.assertIsNone(runner.windows_claude_env([str(native)]))
+            registry.OpenKey.assert_not_called()
+            self.assertEqual(runner.windows_claude_env([str(native)]), {name: "fictional-login"})
+            registry.OpenKey.assert_called_once_with(registry.HKEY_CURRENT_USER, "Environment")
+            self.assertEqual(registry.QueryValueEx.call_args.args[-1], name)
+            self.assertNotIn(name, os.environ)
+            registry.QueryValueEx.side_effect = FileNotFoundError()
+            self.assertIsNone(runner.windows_claude_env([str(native)]))
+
+    def test_clean_profile_uses_windows_login_after_an_explicit_signed_out_response(self):
+        native = self.root / ".local" / "bin" / "claude.exe"
+        native.parent.mkdir(parents=True, exist_ok=True)
+        native.touch()
+        name = "CLAUDE_CODE_OAUTH_TOKEN"
+        registry = MagicMock(REG_SZ=1, REG_EXPAND_SZ=2)
+        registry.QueryValueEx.return_value = ("fictional-login", 1)
+        def run(cmd, **kwargs):
+            if cmd[1:] == ["--version"]:
+                return subprocess.CompletedProcess(cmd, 0, b"Claude Code")
+            self.assertEqual(cmd[1:], ["auth", "status"])
+            if (kwargs.get("env") or {}).get(name) == "fictional-login":
+                return subprocess.CompletedProcess(cmd, 0, b'{"loggedIn":true,"authMethod":"oauth_token"}')
+            return subprocess.CompletedProcess(cmd, 1, b'{"loggedIn":false,"authMethod":"none","apiProvider":"firstParty"}')
+        with patch.object(sys, "platform", "win32"), patch.object(Path, "home", return_value=self.root), \
+             patch.dict(sys.modules, {"winreg": registry}), patch.dict(os.environ, {}, clear=True), \
+             patch.object(runner, "cli_prefix", return_value=[str(native)]), \
+             patch.object(runner.subprocess, "run", side_effect=run) as child:
+            report = runner.probe_seat("claude")
+            self.assertTrue(report["signed_in"])
+            self.assertEqual(child.call_count, 3)
+            self.assertFalse(child.call_args_list[1].kwargs.get("env"))
+            self.assertNotIn(name, os.environ)
+            self.assertNotIn("fictional-login", json.dumps(report))
+            self.assertFalse((runner.council_home() / "config.json").exists())
+            # Direct Ask and Loop launches use the same decision without needing a prior discovery.
+            self.assertEqual(runner.provider_env("claude", [str(native)], {}), {name: "fictional-login"})
+            self.assertEqual(registry.QueryValueEx.call_count, 2)
+            self.assertFalse(runner.probe_seat("claude", windows_claude_login=False)["signed_in"])
+            self.assertEqual(registry.QueryValueEx.call_count, 2)
+
+    def test_auto_login_respects_active_sessions_and_ambiguous_auth_results(self):
+        with patch.object(runner, "windows_claude_candidate", return_value=True), \
+             patch.object(runner, "windows_claude_env") as login:
+            for code, text in ((0, b'{"loggedIn":true}'), (1, b'not valid JSON'), (1, b'{}'),
+                               (2, b'{"loggedIn":false}'), (1, b'{"loggedIn":false,"authMethod":"api_key"}'),
+                               (1, b'{"loggedIn":false,"apiProvider":"bedrock"}')):
+                check = subprocess.CompletedProcess([], code, text)
+                self.assertIsNone(runner.provider_env("claude", ["claude"], {}, status=check))
+            with patch.object(runner, "login_status", side_effect=subprocess.TimeoutExpired("claude", 1)):
+                self.assertIsNone(runner.provider_env("claude", ["claude"], {}))
+            login.assert_not_called()
+
+    def test_automatic_login_handles_absent_credentials_and_respects_opt_out(self):
+        with patch.object(runner, "windows_claude_candidate", return_value=True), \
+             patch.object(runner, "windows_claude_env", return_value=None) as login, \
+             patch.object(runner, "login_status", return_value=subprocess.CompletedProcess(
+                 [], 1, b'{"loggedIn":false}')) as status:
+            self.assertIsNone(runner.provider_env("claude", ["claude"], {"windows_claude_login":False}))
+            self.assertIsNone(runner.provider_env("gemini", ["agy"], {}))
+            self.assertIsNone(runner.provider_env("codex", ["codex"], {}))
+            status.assert_not_called()
+            login.assert_not_called()
+            self.assertIsNone(runner.provider_env("claude", ["claude"], {}))
+            login.assert_called_once()
+
+    def test_explicit_claude_login_override_only_applies_to_claude_auth_status(self):
+        env = {"CLAUDE_CODE_OAUTH_TOKEN": "fictional-login"}
+        with patch.object(runner, "cli_prefix", side_effect=lambda p: [p]), \
+             patch.object(runner, "windows_claude_env", return_value=env) as login, \
+             patch.object(runner.subprocess, "run", return_value=subprocess.CompletedProcess(
+                 [], 0, b'{"loggedIn": true}')) as child:
+            runner.probe_seat("claude")
+            for other in ("codex", "gemini"):
+                runner.probe_seat(other, windows_claude_login=True)
+            login.assert_not_called()
+            report = runner.probe_seat("claude", windows_claude_login=True)
+            login.assert_called_once_with(["claude"])
+            launches = [c for c in child.call_args_list if c.kwargs.get("env")]
+            self.assertEqual([c.args[0] for c in launches], [["claude", "auth", "status"]])
+            self.assertEqual(launches[0].kwargs["env"], env)
+            self.assertTrue(report["signed_in"])
+            self.assertNotIn("fictional-login", json.dumps(report))
+
+    def test_saved_claude_login_preserves_setup_and_can_be_switched_off(self):
+        original = {"version": 1, "seats": ["claude", "codex", "gemini"],
+                    "default_guest": {"claude": "gemini"}, "build_connectors": True,
+                    "models": {"gemini": {"model": "demo"}}, "checked": {"claude": {"works": True}}}
+        self.configure(**original)
+        args = ("setup", "--host", "codex", "--windows-claude-login")
+        with patch.object(runner, "windows_claude_env",
+                          side_effect=lambda _: {**os.environ, "FAKE_SIGNED_OUT": "0"}) as login:
+            code, output, error = self.run_main(*args, "on")
+            self.assertEqual(code, 0, error)
+            self.assertEqual(json.loads(output), {**original, "windows_claude_login": True})
+            login.assert_not_called()
+            code, output, error = self.run_main("seats", "--host", "codex", env={"FAKE_SIGNED_OUT": "1"})
+            self.assertEqual(code, 0, error)
+            self.assertEqual(json.loads(output)["usable_guests"], ["claude"])
+            login.assert_called_once()
+            code, _, error = self.run_main(*args, "off")
+            self.assertEqual(code, 0, error)
+            self.assertEqual(runner.load_config(), {**original, "windows_claude_login": False})
+            _, output, _ = self.run_main("seats", "--host", "codex", env={"FAKE_SIGNED_OUT": "1"})
+            self.assertFalse(json.loads(output)["seats"]["claude"]["signed_in"])
+            login.assert_called_once()
+            self.assertEqual(self.run_main(*args, "auto")[0], 0)
+            self.assertEqual(runner.load_config(), original)
+
+    def test_verified_seats_set_defaults_for_every_host_without_overwriting_preferences(self):
+        config = {"checked": {p:{"works":True} for p in runner.PROVIDERS}}
+        self.assertEqual(runner.saved_guest(config, "codex"), "gemini")
+        self.assertEqual(runner.saved_guest(config, "gemini"), "codex")
+        self.assertEqual(runner.saved_guest(config, "claude"), "gemini")
+        roles = runner.resolve_roles("codex", config=config)
+        self.assertEqual((roles["reviewer"], roles["inspector"]), ("gemini", "claude"))
+        self.assertNotIn("default_guest", config)
+        config["checked"]["gemini"]["works"] = False
+        self.assertEqual(runner.saved_guest(config, "codex"), "claude")
+        self.assertEqual(runner.resolve_roles("codex", config=config)["inspector"], "claude")
+        config["checked"]["claude"]["works"] = False
+        self.assertEqual(runner.saved_guest(config, "codex"), "codex")
+        self.assertIn("same_family", runner.resolve_roles("codex", config=config))
+        config["default_guest"] = {"codex":"claude"}
+        self.assertEqual(runner.saved_guest(config, "codex"), "claude")
+        config["seats"] = ["codex", "gemini"]
+        self.assertIsNone(runner.saved_guest(config, "codex"))
+
+    def test_login_setup_uses_the_requested_choice_before_checking_the_default_guest(self):
+        args = ("setup", "--host", "codex", "--default-guest", "claude", "--windows-claude-login")
+        with patch.object(runner, "windows_claude_env",
+                          side_effect=lambda _: {**os.environ, "FAKE_SIGNED_OUT": "0"}):
+            code, _, error = self.run_main(*args, "on", env={"FAKE_SIGNED_OUT": "1"})
+            self.assertEqual(code, 0, error)
+            code, _, error = self.run_main(*args, "off", env={"FAKE_SIGNED_OUT": "1"})
+            self.assertEqual(code, 1)
+            self.assertIn("not signed in", error)
+            self.assertIs(runner.load_config()["windows_claude_login"], True)
+            self.assertEqual(self.run_main("setup", "--host", "claude", "--default-guest", "codex")[0], 0)
+            self.assertIs(runner.load_config()["windows_claude_login"], True)
+
+    def test_login_setup_refuses_to_overwrite_unreadable_choices(self):
+        self.home.mkdir()
+        path = self.home / "config.json"
+        for data in ("{", "[]"):
+            path.write_text(data, encoding="utf-8")
+            code, _, error = self.run_main("setup", "--host", "codex", "--windows-claude-login", "on")
+            self.assertEqual(code, 1)
+            self.assertIn("No settings changed", error)
+            self.assertEqual(path.read_text(encoding="utf-8"), data)
+            self.assertEqual(runner.load_config(), {})
+
+    def test_saved_login_only_accepts_a_boolean_and_respects_session_override(self):
+        with patch.object(runner, "windows_claude_env", return_value={"login":"test"}) as login:
+            for value in (False, None, 1, "true", "false", "on", {}):
+                self.assertIsNone(runner.provider_env("claude", ["claude"], {"windows_claude_login":value}))
+            config = {"windows_claude_login":True}
+            for seat in ("gemini", "codex"):
+                self.assertIsNone(runner.provider_env(seat, [seat], config))
+            self.assertIsNone(runner.provider_env("claude", ["claude"], config, windows_claude_login=False))
+            login.assert_not_called()
+            self.assertEqual(runner.provider_env("claude", ["claude"], config), {"login":"test"})
+            login.assert_called_once_with(["claude"])
+
+    def test_loop_uses_saved_login_only_in_claude_children(self):
+        self.configure(windows_claude_login=True)
+        cases = [("review", ()), ("inspect", ("--base", self.base)),
+                 ("build", ("--builder", "claude", "--unreviewed-spec", "--proof", "python -m unittest"))]
+        with patch.object(runner, "windows_claude_env",
+                          side_effect=lambda _: {**os.environ, "CLAUDE_CODE_OAUTH_TOKEN": "fictional-login"}) as login:
+            for mode, extra in cases:
+                with self.subTest(mode=mode), patch.object(runner.subprocess, "Popen", wraps=runner.subprocess.Popen) as proc:
+                    code, record, path, error = self.invoke(host="codex", mode=mode, extra=extra)
+                    self.assertEqual(code, 0, error)
+                    self.assertEqual(record["provider"], "claude")
+                    calls = [c for c in proc.call_args_list if (c.kwargs.get("env") or {}).get(
+                        "CLAUDE_CODE_OAUTH_TOKEN") == "fictional-login"]
+                    self.assertEqual(len(calls), 1)
+                    self.assertIn("-p", calls[0].args[0])
+                    self.assertEqual(calls[0].kwargs["env"]["COUNCIL_GUEST"], "1")
+                    self.assertNotIn("fictional-login", json.dumps([record, self.argv_of(record)]))
+            self.assertEqual(login.call_count, 3)
+            self.assertEqual(self.invoke(host="claude")[0], 0)
+            self.assertEqual(login.call_count, 3)
 
     def test_seats_reports_what_is_installed_and_suggests_a_guest(self):
         code, output, _ = self.run_main("seats", "--host", "claude")
@@ -732,7 +965,7 @@ class RunnerTests(unittest.TestCase):
         saved = json.loads((self.home / "config.json").read_text(encoding="utf-8"))
         self.assertEqual(saved["seats"], ["claude", "codex", "gemini"])  # naming it as the guest adds it
 
-    def test_run_records_default_to_the_jury_home_not_the_temp_folder(self):
+    def test_run_records_default_to_the_council_home_not_the_temp_folder(self):
         output, error = io.StringIO(), io.StringIO()
         with patch.object(runner, "cli_prefix", return_value=[sys.executable, str(self.cli)]),              patch.dict(os.environ, {"FAKE_CASE": "ok", "FAKE_PLAN": str(self.plan)}),              contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
             code = runner.main(["review", "--host", "claude", "--repo", str(self.repo), "--plan", str(self.plan)])
@@ -769,13 +1002,13 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("not signed in", error)
 
-    def test_a_relative_jury_home_is_resolved_before_the_checkout_check(self):
+    def test_a_relative_council_home_is_resolved_before_the_checkout_check(self):
         here = os.getcwd()
         os.chdir(self.repo)  # a relative path only means something from a known folder
         self.addCleanup(os.chdir, here)
-        inside = "jury-home"
+        inside = "council-home"
         output, error = io.StringIO(), io.StringIO()
-        with patch.object(runner, "cli_prefix", return_value=[sys.executable, str(self.cli)]),              patch.dict(os.environ, {"FAKE_CASE": "ok", "JURY_HOME": inside}),              contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
+        with patch.object(runner, "cli_prefix", return_value=[sys.executable, str(self.cli)]),              patch.dict(os.environ, {"FAKE_CASE": "ok", "COUNCIL_HOME": inside}),              contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
             code = runner.main(["review", "--host", "claude", "--repo", str(self.repo), "--plan", str(self.plan)])
         self.assertEqual(code, 1)
         self.assertIn("outside", error.getvalue())

@@ -1,8 +1,29 @@
-# Validation — Jury (3.0)
+# Validation — Council (3.0)
 
 Date: 2026-12-01. Tests run in disposable fixtures; no production repository was built or modified by a live check. The record for the earlier two-provider release (2026-09-06) is in this file's history.
 
-## Automated checks
+## Automatic first use, 2026-12-14
+
+All 157 automated tests passed locally on Windows, including 75 runner, 50 Ask and 32 viewer tests. Coverage includes active and missing Windows sign-ins, explicit opt-outs, ambiguous login responses, saved reviewer choices, a single working provider and rechecking which providers work.
+
+Two isolated installations used the existing CLI accounts on Windows 11. Both started with empty Council profiles, no inherited Claude OAuth setting and no sign-in flags.
+
+- **First connection check.** A fresh copy in the Codex skill directory detected all three tools. Claude Code (`claude-opus-5-5`), Codex (`gpt-6.3-astra`) and Gemini through Antigravity each returned `OK`. The check created no rooms. The only saved configuration was the test results. A new process picked Gemini to review for either Codex or Claude, and Codex to review for Gemini.
+- **Extracted ZIP.** A separate copy in the Claude Code skill directory ran an Ask with Codex as host and no named guest. Gemini calculated a maximum of 23 tickets for a 25-person workshop with two presenters. Council Live offered Claude as the outside reviewer for either message. With the optional question empty, Claude confirmed the result in a 6.3-second read-only claim check. This run used no Council configuration file.
+
+The extracted scripts matched the first installation byte for byte. These were live Windows checks. The other platforms were not exercised with real accounts.
+
+## Council Live update, 2026-12-14
+
+All 152 tests passed locally on Windows, including 71 runner, 49 Ask and 32 viewer tests. The challenge tests cover speaker labels, context limits, interleaved replies, public Loop findings, exclusion of private notes and later messages, preview integrity, single-use confirmation and delivery, the two advisory reply labels and isolation of the optional Windows Claude login.
+
+Desktop and mobile browser checks used the installed viewer and real standalone Ask runner with simulated CLI responses. They exercised an outside tie-break, a fresh-session claim check, an empty question, cancellation, and replay without additional calls. An earlier check also covered an unavailable reviewer.
+
+In a separate live check, Codex and Gemini completed three rounds. The desktop process initially reported Claude as signed out. Launching Live with `--windows-claude-login` selected Claude as an outside reviewer for either speaker. With the optional question blank, Claude Code 2.1.336 reported `claude-opus-5-5` and returned a claim check in 12.4 seconds using the selected message and eight earlier messages. The host received the answer once. The original participants stayed the same.
+
+The saved login preference was then tested without a launch flag from processes that had no inherited Claude sign-in. The installed runner listed Claude as signed in. A fresh viewer selected Claude for both speakers in a disposable room and received a real claim check in 5.9 seconds. A separate read-only Loop plan review completed in 11.25 seconds. Both reported `claude-opus-5-5`. Existing setup choices were unchanged. Automated tests also cover follow-ups, builds, inspection, session overrides, disabling the preference and retaining it through later setup and connection checks.
+
+## Automated checks on 2026-12-01
 
 - `python scripts/validate.py`: skill frontmatter, local references, README images, both provider manifests, and the presence of both runners and the forwarding stub at the old runner path.
 - `python -m unittest discover -s tests -v`: **109 passing tests**, no model calls.
