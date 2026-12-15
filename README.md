@@ -121,7 +121,9 @@ The plugin keeps its name, so existing installs simply update. Use `/claudex-loo
 
 ### Codex, Antigravity or manual installation
 
-Clone this repository and copy all skill directories together; the aliases share the scripts inside `council`.
+**[Download the Council skill ZIP](https://github.com/chaseai-yt/claudex-loop/releases/latest/download/council.zip)** for a standalone install. Extract it and copy the entire `council` folder into `~/.agents/skills/` for Codex or Antigravity, or `~/.claude/skills/` for Claude Code. Start a new session and ask for a second opinion.
+
+To include the older command aliases, clone this repository and copy all skill directories together. The aliases share the scripts inside `council`.
 
 ```bash
 # macOS / Linux — run from this repository

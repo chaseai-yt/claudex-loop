@@ -4,6 +4,9 @@
     "name": "Chase AI",
     "url": "https://youtube.com/@chaseai"
   },
+  "metadata": {
+    "description": "Council brings Claude Code, Codex and Gemini together for second opinions, live discussions and code reviews."
+  },
   "plugins": [
     {
       "name": "claudex-loop",
