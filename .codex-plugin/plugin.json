@@ -5,7 +5,7 @@
     "name": "Chase AI",
     "url": "https://youtube.com/@chaseai"
   },
-  "homepage": "https://github.com/chaseai-yt/claudex-loop",
+  "homepage": "https://github.com/chaseai-yt/council",
   "license": "MIT",
   "keywords": [
     "council",
@@ -20,7 +20,7 @@
   ],
   "version": "3.0.0",
   "skills": "./skills/",
-  "repository": "https://github.com/chaseai-yt/claudex-loop",
+  "repository": "https://github.com/chaseai-yt/council",
   "interface": {
     "displayName": "Council",
     "shortDescription": "Bring another model family into the task",
@@ -32,7 +32,7 @@
       "Read",
       "Write"
     ],
-    "websiteURL": "https://github.com/chaseai-yt/claudex-loop",
+    "websiteURL": "https://github.com/chaseai-yt/council",
     "defaultPrompt": [
       "Use council to get a second opinion on this from another model family.",
       "Use council to harden this plan with independent review."

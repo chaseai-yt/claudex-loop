@@ -8,8 +8,8 @@
 **Bring an agent from another model family into whatever your agent is doing.**<br>
 A blind second opinion, a back and forth, a build it does while yours checks, or the full plan, review, build and cold-check loop.
 
-[![Stars](https://img.shields.io/github/stars/chaseai-yt/claudex-loop?style=flat&color=d97757)](https://github.com/chaseai-yt/claudex-loop/stargazers)
-[![Validate](https://github.com/chaseai-yt/claudex-loop/actions/workflows/validate.yml/badge.svg)](https://github.com/chaseai-yt/claudex-loop/actions/workflows/validate.yml)
+[![Stars](https://img.shields.io/github/stars/chaseai-yt/council?style=flat&color=d97757)](https://github.com/chaseai-yt/council/stargazers)
+[![Validate](https://github.com/chaseai-yt/council/actions/workflows/validate.yml/badge.svg)](https://github.com/chaseai-yt/council/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c8df6.svg)](./LICENSE)
 [![Hosts](https://img.shields.io/badge/hosts-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-10a37f.svg)](#install)
 
@@ -113,15 +113,15 @@ Install Python **3.10+** and sign in to the command-line tools you want to use. 
 ### Claude Code plugin
 
 ```text
-/plugin marketplace add chaseai-yt/claudex-loop
+/plugin marketplace add chaseai-yt/council
 /plugin install claudex-loop@claudex-loop
 ```
 
-The plugin keeps its name, so existing installs simply update. Use `/claudex-loop:council` for everything, or the older `/claudex-loop:claudex-loop`, `/claudex-loop:codex-review`, `/claudex-loop:codex-build` and `/claudex-loop:claudex-route`.
+Keep `claudex-loop@claudex-loop` in the install command. The marketplace and plugin keep their original names so existing installations can still update. Use `/claudex-loop:council` for everything, or the older `/claudex-loop:claudex-loop`, `/claudex-loop:codex-review`, `/claudex-loop:codex-build` and `/claudex-loop:claudex-route`.
 
 ### Codex, Antigravity or manual installation
 
-**[Download the Council skill ZIP](https://github.com/chaseai-yt/claudex-loop/releases/latest/download/council.zip)** for a standalone install. Extract it and copy the entire `council` folder into `~/.agents/skills/` for Codex or Antigravity, or `~/.claude/skills/` for Claude Code. Start a new session and ask for a second opinion.
+**[Download the Council skill ZIP](https://github.com/chaseai-yt/council/releases/latest/download/council.zip)** for a standalone install. Extract it and copy the entire `council` folder into `~/.agents/skills/` for Codex or Antigravity, or `~/.claude/skills/` for Claude Code. Start a new session and ask for a second opinion.
 
 To include the older command aliases, clone this repository and copy all skill directories together. The aliases share the scripts inside `council`.
 
