@@ -346,18 +346,24 @@ GEMINI_POINTER = (
 )
 
 
-def gemini_settings(repo: Path, run_dir: Path) -> dict:
+def gemini_settings(repo: Path, run_dir: Path, plan: Path | None = None) -> dict:
     """Per-run Antigravity permissions. A deny rule beats an allow rule in every mode.
 
-    Reading is limited to the repository and this run's folder. File writes (which covers its
-    edit tool), every command, MCP tools and URL fetches are denied. Commands are denied outright
+    Reading is limited to the repository, this run's folder and, when it lives outside the
+    repository, the plan file. File writes (which covers its edit tool), every command, MCP
+    tools and URL fetches are denied. Commands are denied outright
     because its sandboxed shell is not a boundary: a command can ask to run outside the sandbox,
     and one that did wrote into the project during testing. So this reviewer cannot search or run
     git. Verified live on Windows; see references/runtime.md.
     """
     def target(path: Path) -> str:
         return str(path).replace("\\", "/")
-    return {"permissions": {"allow": [f"read_file({target(repo)})", f"read_file({target(run_dir)})"],
+    allow = [f"read_file({target(repo)})", f"read_file({target(run_dir)})"]
+    # The prompt names PLAN PATH; a plan kept outside the repository must be readable too, or a
+    # headless agy run auto-denies the read and ends the turn with no output.
+    if plan is not None and not Path(plan).resolve().is_relative_to(Path(repo).resolve()):
+        allow.append(f"read_file({target(Path(plan).resolve())})")
+    return {"permissions": {"allow": allow,
                             "deny": ["write_file(*)", "command(*)", "mcp(*)", "read_url(*)",
                                      "execute_url(*)", "download_url(*)"]}}
 
@@ -725,7 +731,7 @@ def run(args) -> int:
                    if provider == "codex" and (args.mode != "build" or not connectors) else [])
         record["disabled_mcp_servers"] = mcp_off
         if provider == "gemini":
-            save(run_dir / "gemini-settings.json", gemini_settings(repo, run_dir))
+            save(run_dir / "gemini-settings.json", gemini_settings(repo, run_dir, plan))
             prompt = ""  # delivered as prompt.txt; nothing goes to the child's stdin
         argv = prefix + command(provider, args.mode, run_dir, args.model, args.effort,
                                 previous["session_id"] if previous else None, mcp_off, connectors, repo)
