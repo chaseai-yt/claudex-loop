@@ -8,7 +8,7 @@
 **Bring an agent from another model family into whatever your agent is doing.**<br>
 A blind second opinion, a back and forth, a build it does while yours checks, or the full plan, review, build and cold-check loop.
 
-[![Stars](https://img.shields.io/github/stars/chaseai-yt/council?style=flat&color=d97757)](https://github.com/chaseai-yt/council/stargazers)
+[![Stars](https://img.shields.io/github/stars/chaseai-yt/council?style=flat&color=d97757)](https://github.com/chaseai-yt/council)
 [![Validate](https://github.com/chaseai-yt/council/actions/workflows/validate.yml/badge.svg)](https://github.com/chaseai-yt/council/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c8df6.svg)](./LICENSE)
 [![Hosts](https://img.shields.io/badge/hosts-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-10a37f.svg)](#install)
