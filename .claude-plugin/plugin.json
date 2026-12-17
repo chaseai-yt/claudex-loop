@@ -1,6 +1,6 @@
 {
   "name": "claudex-loop",
-  "description": "Council: bring an agent from another model family (Claude, Codex, or Gemini through Antigravity) into the task at hand, from a blind second opinion to the full plan, review, build and cold-check loop. Formerly Claudex Loop; the old commands still work.",
+  "description": "Council: bring an agent from another model family (Claude, Codex, Gemini through Antigravity, or API models such as Grok, DeepSeek, Mistral, Qwen, Kimi, Llama, OpenRouter and Ollama) into the task at hand, from a blind second opinion to the full plan, review, build and cold-check loop. Formerly Claudex Loop; the old commands still work.",
   "author": {
     "name": "Chase AI",
     "url": "https://youtube.com/@chaseai"
@@ -16,7 +16,12 @@
     "cross-model",
     "second-opinion",
     "adversarial-review",
-    "skills"
+    "skills",
+    "grok",
+    "deepseek",
+    "mistral",
+    "openrouter",
+    "ollama"
   ],
-  "version": "3.0.0"
+  "version": "3.1.0"
 }

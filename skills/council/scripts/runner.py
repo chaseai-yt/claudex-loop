@@ -50,6 +50,36 @@ class RunError(Exception):
     pass
 
 
+# API seats (Grok, DeepSeek, Mistral, OpenRouter, ...): read-only reviewers reached over HTTP.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import api_seat  # noqa: E402
+
+
+def api_seats(config: dict | None) -> list[str]:
+    return list(api_seat.seats(config or {}))
+
+
+def all_seats(config: dict | None) -> list[str]:
+    return list(PROVIDERS) + api_seats(config)
+
+
+def known_seat(name, config: dict | None) -> bool:
+    return name in PROVIDERS or api_seat.is_api(name, config or {})
+
+
+def is_api(name, config: dict | None) -> bool:
+    return name not in PROVIDERS and api_seat.is_api(name, config or {})
+
+
+def guest_order(config: dict | None) -> list[str]:
+    """CLI agents first (they read, search and browse on their own), then API seats in preset order."""
+    return list(GUEST_PREFERENCE) + api_seats(config)
+
+
+def shares_family(a, b, config: dict | None) -> bool:
+    return api_seat.family(a, config=config or {}) == api_seat.family(b, config=config or {})
+
+
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -149,15 +179,15 @@ def verified_seats(config: dict) -> list[str]:
     if not isinstance(checked, dict):
         return []
     saved = config.get("seats")
-    allowed = saved if isinstance(saved, list) and saved else PROVIDERS
-    return [p for p in PROVIDERS if p in allowed and isinstance(checked.get(p), dict)
+    allowed = saved if isinstance(saved, list) and saved else all_seats(config)
+    return [p for p in all_seats(config) if p in allowed and isinstance(checked.get(p), dict)
             and checked[p].get("works") is True]
 
 
 def configured_seats(config: dict, host: str) -> list[str]:
     """Honor the user's choices, then the connection test, then the legacy two-seat lineup."""
     saved = config.get("seats")
-    seats = [p for p in saved if p in PROVIDERS] if isinstance(saved, list) else []
+    seats = [p for p in saved if known_seat(p, config)] if isinstance(saved, list) else []
     seats = seats or verified_seats(config) or ["claude", "codex"]
     return seats if host in seats else seats + [host]
 
@@ -173,11 +203,11 @@ def saved_guest(config: dict, host: str | None) -> str | None:
     guests = config.get("default_guest")
     if not isinstance(guests, dict) or host not in guests:
         working = verified_seats(config)
-        return next((p for p in GUEST_PREFERENCE if p != host and p in working),
+        return next((p for p in guest_order(config) if p != host and p in working),
                     host if host in working else None)
     guest = guests[host]
     explicit = config.get("seats") if isinstance(config.get("seats"), list) else None
-    if guest not in PROVIDERS or (explicit and guest not in explicit):
+    if not known_seat(guest, config) or (explicit and guest not in explicit):
         return None
     return guest
 
@@ -199,6 +229,9 @@ def resolve_roles(host: str, reviewer: str | None = None, builder: str | None = 
         raise RunError("The plan reviewer must be another provider. Change the host to swap roles, or run "
                        "setup with the host's own family as the default guest to use a fresh copy of it.")
     builder = builder or host
+    if is_api(builder, config):
+        raise RunError(f"{builder} is an API seat and can only read: it can review or inspect, never build. "
+                       "Let the host or a CLI provider build.")
     if builder == "gemini" and host != "gemini":
         raise RunError("Gemini cannot be a delegated builder through this runner. Let the host or another "
                        "provider build, or use the hand-off level (ask.py).")
@@ -214,10 +247,11 @@ def resolve_roles(host: str, reviewer: str | None = None, builder: str | None = 
         raise RunError("The inspector must be a different provider from the builder.")
     roles = {"host": host, "planner": host, "reviewer": reviewer,
              "builder": builder, "inspector": inspector}
-    if reviewer == host or inspector == builder:
+    shared = [role for role, same in (("reviewer", shares_family(reviewer, host, config)),
+                                      ("inspector", shares_family(inspector, builder, config))) if same]
+    if shared:
         # Say it wherever the roles are shown: this is a second look, not an outside view.
-        roles["same_family"] = [role for role, same in (("reviewer", reviewer == host),
-                                                        ("inspector", inspector == builder)) if same]
+        roles["same_family"] = shared
     return roles
 
 
@@ -562,6 +596,99 @@ def parse_result(provider: str, mode: str, run_dir: Path, expected_session=None)
     return {"session_id": session, "response": value, **metadata}
 
 
+def api_turn(provider: str, args, config: dict, prompt: str, repo: Path, run_dir: Path, previous) -> dict:
+    """One structured review or inspection by an API seat, with a read-only tool loop over the repo."""
+    spec = api_seat.seats(config)[provider]
+    conv = run_dir / "conversation.json"
+    if previous:
+        earlier = Path(previous.get("artifacts") or "") / "conversation.json"
+        if not earlier.is_file():
+            raise RunError("The resumed API review has no saved conversation. Start fresh instead.")
+        shutil.copyfile(earlier, conv)
+    print(json.dumps({"provider": provider, "model": args.model or spec.get("model") or "unset",
+                      "mode": args.mode, "artifacts": str(run_dir)}), flush=True)
+    kw = dict(roots=[str(repo)], cwd=str(repo), model=args.model, effort=args.effort,
+              timeout=args.timeout, config=config, events_path=run_dir / "stdout.txt",
+              structured_schema=REVIEW_SCHEMA)
+    result = first = api_seat.run_round(provider, prompt, conv, **kw)
+    try:
+        value = normalize_review(api_seat.extract_json(result["answer"]))
+        validate_review(value)
+    except (RunError, api_seat.ApiError) as exc:
+        # One repair turn in the same conversation; a second failure is reported, never guessed.
+        (run_dir / "first-reply.txt").write_text(result["answer"], encoding="utf-8")
+        result = api_seat.run_round(provider, f"That reply could not be used ({exc}). Send it again as ONLY "
+                                    "the JSON object, following every rule of the schema.", conv, **kw)
+        value = normalize_review(api_seat.extract_json(result["answer"]))
+    (run_dir / "reply.txt").write_text(result["answer"], encoding="utf-8")
+    if previous and result["session_id"] != previous.get("session_id"):
+        raise RunError("API conversation does not match the resumed review; refusing its result.")
+    # The evidence is the whole round: the first turn and any repair turn together.
+    turns = [first] + ([result] if result is not first else [])
+    files = list(dict.fromkeys(f for t in turns for f in (t.get("files_read") or [])))
+    tools, usage = {}, {}
+    for t in turns:
+        for k, v in (t.get("tools_used") or {}).items():
+            tools[k] = tools.get(k, 0) + v
+        for k, v in (t.get("usage") or {}).items():
+            if isinstance(v, (int, float)):
+                usage[k] = usage.get(k, 0) + v
+    value = validate_review(value)
+    tools_offered = spec.get("tools", True) is not False and "does not accept tools" not in (first.get("warning") or "")
+    if value["verdict"] == "APPROVED" and tools_offered and not files:
+        # An approval is a claim about the repository; one that read nothing is no approval.
+        raise RunError(f"{provider} returned APPROVED without opening a single file. Not accepted as an approval.")
+    return {"session_id": result["session_id"], "response": value, "exit_code": 0,
+            "executable": ["api", spec["base_url"]], "cli_version": None, "disabled_mcp_servers": [],
+            "usage": usage or None, "observed_models": [result["model"]] if result.get("model") else [],
+            "tools_used": tools or None,
+            "api_warning": "; ".join(filter(None, [t.get("warning") for t in turns])) or None,
+            "files_read": files, "redactions": sum(t.get("redactions") or 0 for t in turns),
+            "transport_retries": sum(t.get("retries") or 0 for t in turns),
+            "family": api_seat.family(provider, result.get("model"), config)}
+
+
+API_DIFF_CHARS = 150_000
+
+
+def api_diff(diff: str) -> str:
+    """For an API seat: withhold hunks of secret-looking files and cap the size; say what was left out."""
+    parts = re.split(r"(?m)^(?=diff --git )", diff)
+    kept, withheld = [], []
+    for part in parts:
+        m = re.match(r"diff --git a/(\S+) b/(\S+)", part)
+        path = Path(m.group(2)) if m else None
+        if path is not None and api_seat.Reader._secret(Path("/") / path):
+            withheld.append(str(path))
+            continue
+        kept.append(part)
+    out = "".join(kept)
+    note = ""
+    if withheld:
+        note += "\n(withheld: diffs of secret-looking files, not sent to this provider: " + ", ".join(withheld) + ")"
+    if len(out) > API_DIFF_CHARS:
+        out = out[:API_DIFF_CHARS]
+        note += (f"\n(diff cut at {API_DIFF_CHARS} characters; read the remaining changed files from the "
+                 "change manifest with read_file)")
+    return out + note
+
+
+def normalize_review(value):
+    """Drop keys outside the schema; a model adding a field is not a defect in the review."""
+    if not isinstance(value, dict):
+        return value
+    keep = {k: value[k] for k in REVIEW_SCHEMA["required"] if k in value}
+    if isinstance(keep.get("findings"), list):
+        keep["findings"] = [{k: f.get(k) for k in ("id", "severity", "path", "evidence", "fix") if k in f}
+                            if isinstance(f, dict) else f for f in keep["findings"]]
+        for f in keep["findings"]:
+            if isinstance(f, dict) and isinstance(f.get("severity"), str):
+                f["severity"] = f["severity"].lower()
+    if isinstance(keep.get("verdict"), str):
+        keep["verdict"] = keep["verdict"].upper()
+    return keep
+
+
 def check_approval(record: dict, plan: Path, repo: Path, plan_body: bytes | None = None) -> None:
     if (record.get("status") != "completed" or record.get("mode") != "review"
             or record.get("response", {}).get("verdict") != "APPROVED"):
@@ -608,7 +735,7 @@ def run(args) -> int:
             reviewer = approved.get("provider") if approved.get("mode") == "review" else None
         except (OSError, ValueError, AttributeError):
             reviewer = None
-        reviewer = reviewer if reviewer in PROVIDERS and reviewer != args.host else None
+        reviewer = reviewer if known_seat(reviewer, config) and reviewer != args.host else None
     roles = resolve_roles(args.host, reviewer=reviewer, builder=args.builder,
                           inspector=args.inspector, config=config)
     provider = args.provider or (roles["builder"] if args.mode == "build" else
@@ -620,6 +747,8 @@ def run(args) -> int:
         raise RunError("Inspection must use the provider opposite the builder.")
     if args.mode == "build" and provider != roles["builder"]:
         raise RunError("Build provider must match the builder. Use --builder to change both roles.")
+    if args.mode == "build" and is_api(provider, config):
+        raise RunError(f"{provider} is an API seat and can only read; it cannot build.")
     if args.mode == "build" and provider == "gemini":
         raise RunError("Gemini cannot be a delegated builder through this runner. Let the host or "
                        "another provider build, or use the hand-off level (ask.py).")
@@ -627,7 +756,7 @@ def run(args) -> int:
     if args.mode in ("review", "inspect"):
         roles["reviewer" if args.mode == "review" else "inspector"] = provider
     if args.timeout is None:
-        args.timeout = 1500 if provider == "gemini" else 600
+        args.timeout = 1500 if provider in ("gemini",) or is_api(provider, config) else 600
     # Bind approval and the dispatched work order to the same captured bytes.
     plan_body = plan.read_bytes()
     if args.mode == "check":
@@ -710,35 +839,42 @@ def run(args) -> int:
         if before:
             save(run_dir / "snapshot.json", before)
             diff = git(repo, "diff", "--no-ext-diff", "--no-textconv", before["base"], "--").decode("utf-8", errors="replace")
+            if is_api(provider, config):
+                diff = api_diff(diff)
             prompt += "\nCHANGE MANIFEST (read every added/changed file; deleted files are in diff):\n"
             prompt += json.dumps(before, ensure_ascii=False) + "\nTRACKED DIFF:\n" + diff
         if args.feedback:
             prompt += "\nHOST DISPOSITIONS / FIX REQUEST:\n" + Path(args.feedback).read_text(encoding="utf-8")
         (run_dir / "prompt.txt").write_text(prompt, encoding="utf-8", newline="")
-        prefix = cli_prefix(provider, args.cli)
-        version = subprocess.run(prefix + ["--version"], capture_output=True, timeout=30)
-        if version.returncode or not version.stdout.strip():
-            raise RunError("CLI version probe failed. Check the resolved executable before retrying.")
-        record["cli_version"] = version.stdout.decode("utf-8", errors="replace").strip()
-        record["executable"] = prefix
-        mcp_off = (codex_mcp_servers(prefix, repo)
-                   if provider == "codex" and (args.mode != "build" or not connectors) else [])
-        record["disabled_mcp_servers"] = mcp_off
-        if provider == "gemini":
-            save(run_dir / "gemini-settings.json", gemini_settings(repo, run_dir))
-            prompt = ""  # delivered as prompt.txt; nothing goes to the child's stdin
-        argv = prefix + command(provider, args.mode, run_dir, args.model, args.effort,
-                                previous["session_id"] if previous else None, mcp_off, connectors, repo)
-        save(run_dir / "command.json", argv)
-        print(json.dumps({"provider": provider, "model": args.model or "CLI default (unresolved)",
-                          "mode": args.mode, "artifacts": str(run_dir)}), flush=True)
-        code = execute(argv, prompt, repo, run_dir, args.timeout,
-                       child_env=provider_env(provider, prefix, config))
-        record["exit_code"] = code
-        if code:
-            raise RunError(f"{provider} exited {code}; inspect stdout.txt and stderr.txt.")
-        record.update(parse_result(provider, args.mode, run_dir,
-                                   previous["session_id"] if previous else None))
+        if is_api(provider, config):
+            record.update(api_turn(provider, args, config, prompt, repo, run_dir, previous))
+            prefix = None
+        else:
+            prefix = cli_prefix(provider, args.cli)
+        if prefix is not None:
+            version = subprocess.run(prefix + ["--version"], capture_output=True, timeout=30)
+            if version.returncode or not version.stdout.strip():
+                raise RunError("CLI version probe failed. Check the resolved executable before retrying.")
+            record["cli_version"] = version.stdout.decode("utf-8", errors="replace").strip()
+            record["executable"] = prefix
+            mcp_off = (codex_mcp_servers(prefix, repo)
+                       if provider == "codex" and (args.mode != "build" or not connectors) else [])
+            record["disabled_mcp_servers"] = mcp_off
+            if provider == "gemini":
+                save(run_dir / "gemini-settings.json", gemini_settings(repo, run_dir))
+                prompt = ""  # delivered as prompt.txt; nothing goes to the child's stdin
+            argv = prefix + command(provider, args.mode, run_dir, args.model, args.effort,
+                                    previous["session_id"] if previous else None, mcp_off, connectors, repo)
+            save(run_dir / "command.json", argv)
+            print(json.dumps({"provider": provider, "model": args.model or "CLI default (unresolved)",
+                              "mode": args.mode, "artifacts": str(run_dir)}), flush=True)
+            code = execute(argv, prompt, repo, run_dir, args.timeout,
+                           child_env=provider_env(provider, prefix, config))
+            record["exit_code"] = code
+            if code:
+                raise RunError(f"{provider} exited {code}; inspect stdout.txt and stderr.txt.")
+            record.update(parse_result(provider, args.mode, run_dir,
+                                       previous["session_id"] if previous else None))
         if digest(plan.read_bytes()) != record["plan_sha256"]:
             raise RunError("Plan changed during the run; result cannot approve the current plan.")
         if before and snapshot(repo, args.base)["sha256"] != before["sha256"]:
@@ -748,7 +884,7 @@ def run(args) -> int:
                 raise RunError("Builder changed HEAD despite the no-commit contract. Inspect before proceeding.")
             record["snapshot"] = snapshot(repo, args.base)
         record["status"] = "completed"
-    except (RunError, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+    except (RunError, api_seat.ApiError, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
         record.update(status="failed", error=str(exc))
     record["elapsed_seconds"] = round(time.time() - record["started_at"], 2)
     save(run_dir / "result.json", record)
@@ -864,23 +1000,33 @@ def probe_seat(provider: str, *, windows_claude_login: bool | None = None, confi
 
 
 def seats_report(host: str | None) -> dict:
-    seats = {provider: probe_seat(provider) for provider in PROVIDERS}
     config = load_config()
+    seats = {provider: probe_seat(provider) for provider in PROVIDERS}
+    checked_before = config.get("checked") if isinstance(config.get("checked"), dict) else {}
+    for name in api_seats(config):
+        info = api_seat.probe(name, config)
+        # Only API seats with a key (or a configured local endpoint), or already tested, are listed.
+        if info["installed"] or name in checked_before:
+            seats[name] = info
     # What the live test (`ask.py --check`) last found: a seat can be installed and signed in and
     # still not answer, for example with no paid plan.
     checked = config.get("checked") if isinstance(config.get("checked"), dict) else {}
-    for provider in PROVIDERS:
+    for provider in seats:
         last = checked.get(provider) if isinstance(checked.get(provider), dict) else {}
         seats[provider]["works"] = last.get("works") if seats[provider]["installed"] else None
     def ready(provider: str) -> bool:
         seat = seats[provider]
+        if seat.get("kind") == "api" and (not api_seat.opted_in(provider, config) or seat["works"] is not True):
+            return False        # a key is not consent; a chosen API seat must also have passed --check
         return bool(seat["installed"]) and seat["signed_in"] is not False and seat["works"] is not False
     selection = config.get("seats")
-    allowed = selection if isinstance(selection, list) and selection else PROVIDERS
-    usable = [p for p in GUEST_PREFERENCE if p != host and p in allowed and ready(p)]
+    allowed = selection if isinstance(selection, list) and selection else list(seats)
+    usable = [p for p in guest_order(config) if p in seats and p != host and p in allowed and ready(p)]
     saved = saved_guest(config, host)
+    if host and saved in seats and saved not in usable and saved != host and ready(saved):
+        usable.append(saved)
     # One working tool only: the guest is a fresh copy of the host's own family.
-    fallback = bool(host) and not usable and ready(host)
+    fallback = bool(host) and host in seats and not usable and ready(host)
     return {"seats": seats, "config_path": str(council_home() / "config.json"), "config": config,
             "default_guest": saved,
             "needs_setup": bool(host) and saved not in usable and not (saved == host and ready(host)),
@@ -906,32 +1052,42 @@ def save_setup(args) -> dict:
         raise RunError("setup needs --default-guest: another provider, or the host's own family for a "
                        "fresh copy of the same tool.")
     def installed(provider: str) -> bool:
+        if is_api(provider, config):
+            return api_seat.available(provider, config)
         try:
             return bool(cli_prefix(provider))
         except RunError:
             return False
     def signed_out(provider: str) -> bool:
+        if is_api(provider, config):
+            return api_seat.key_for(provider, config)[0] is None
         if provider == "claude" and args.windows_claude_login is not None:
             return probe_seat(provider, config=config)["signed_in"] is False
         return probe_seat(provider)["signed_in"] is False
-    if not installed(guest):
+    if not known_seat(guest, config):
+        raise RunError(f"unknown seat '{guest}'; name one of: {', '.join(all_seats(config))}")
+    if is_api(guest, config):
+        key, problem = api_seat.key_for(guest, config)
+        if key is None or not api_seat.available(guest, config):
+            raise RunError(problem or f"{guest} has no model set; add api_seats.{guest}.model to config.json.")
+    elif not installed(guest):
         raise RunError(f"{EXECUTABLE[guest]} is not installed, so {guest} cannot be the default guest.")
-    if signed_out(guest):
+    elif signed_out(guest):
         raise RunError(f"{EXECUTABLE[guest]} is installed but not signed in, so {guest} cannot be the default guest.")
     saved = config.get("seats") if isinstance(config.get("seats"), list) else None
     # An earlier choice of seats stands unless --seats is given again.
     # Default seats: installed and not known to be signed out, so a dead seat is never routed to.
     seats = ([s.strip() for s in args.seats.split(",")] if args.seats else list(saved) if saved else
              [p for p in PROVIDERS if installed(p) and not signed_out(p)])
-    if any(s not in PROVIDERS for s in seats):
-        raise RunError("--seats takes a comma-separated list of: " + ", ".join(PROVIDERS))
+    if any(not known_seat(s, config) for s in seats):
+        raise RunError("--seats takes a comma-separated list of: " + ", ".join(all_seats(config)))
     for needed in (args.host, guest):
         if needed not in seats:
             seats.append(needed)
     guests = config.get("default_guest") if isinstance(config.get("default_guest"), dict) else {}
     # A default saved earlier for another host is dropped if its guest is no longer a seat.
     guests = {h: g for h, g in guests.items() if g in seats}
-    config.update(version=1, seats=[p for p in PROVIDERS if p in seats],
+    config.update(version=1, seats=[p for p in all_seats(config) if p in seats],
                   default_guest={**guests, args.host: guest})
     if args.build_connectors:
         config["build_connectors"] = args.build_connectors == "on"
@@ -945,16 +1101,17 @@ def main(argv=None) -> int:
     parser.add_argument("mode", choices=("roles", "review", "build", "inspect", "check", "seats", "setup"))
     parser.add_argument("--host", choices=PROVIDERS,
                         help="Actual host of the user conversation; do not infer from installed binaries.")
-    parser.add_argument("--builder", choices=PROVIDERS)
-    parser.add_argument("--reviewer", choices=PROVIDERS, help="Plan reviewer; default is the saved guest.")
-    parser.add_argument("--inspector", choices=PROVIDERS, help="Final inspector; never the builder.")
-    parser.add_argument("--default-guest", choices=PROVIDERS, help="setup: the outside agent to use by default.")
+    parser.add_argument("--builder", help="claude | codex | gemini (API seats cannot build).")
+    parser.add_argument("--reviewer", help="Plan reviewer: a CLI seat or an API seat (grok, deepseek, ...); "
+                                           "default is the saved guest.")
+    parser.add_argument("--inspector", help="Final inspector, CLI or API seat; never the builder.")
+    parser.add_argument("--default-guest", help="setup: the outside agent to use by default (CLI or API seat).")
     parser.add_argument("--windows-claude-login", choices=("auto", "on", "off"),
                         help="setup: native Claude Code can use an existing Windows login when signed out (auto by default).")
     parser.add_argument("--build-connectors", choices=("on", "off"),
                         help="setup: whether a guest that builds gets the user's MCP servers and connectors.")
     parser.add_argument("--seats", help="setup: comma-separated providers that take part (default: installed).")
-    parser.add_argument("--provider", choices=PROVIDERS)
+    parser.add_argument("--provider", help="Seat for this call (CLI or API seat).")
     parser.add_argument("--repo", default=".")
     parser.add_argument("--plan", default="PLAN.md")
     parser.add_argument("--model", help="Explicit model override; omitted means provider CLI default.")
@@ -982,6 +1139,15 @@ def main(argv=None) -> int:
         if args.mode == "seats":
             print(json.dumps(seats_report(args.host), indent=2))
             return 0
+        config = load_config()
+        for flag in ("builder", "reviewer", "inspector", "default_guest", "provider"):
+            value = getattr(args, flag)
+            if value is not None:
+                value = api_seat.aliases(config).get(value.lower(), value.lower())
+                setattr(args, flag, value)
+                if not known_seat(value, config):
+                    raise RunError(f"--{flag.replace('_', '-')}: unknown seat '{value}'; name one of: "
+                                   + ", ".join(all_seats(config)))
         if not args.host:
             raise RunError("--host is required: the provider the user is actually talking to.")
         if (os.environ.get("COUNCIL_GUEST") or os.environ.get("JURY_GUEST")) and args.mode in ("review", "build", "inspect"):

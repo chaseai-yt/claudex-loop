@@ -8,6 +8,8 @@ Three shapes:
 - **Build from a spec:** the guest implements a plan and you review the diff. When the spec is a plan file and the build happens in a git checkout, prefer the plan-bound path in [the build reference](../references/build.md): it requires a clean checkout, carries the approved plan and the proof command, and feeds a full inspection of every changed file. Use this page's free-form path for everything else.
 - **Split:** you and a guest each build a different part at the same time.
 
+API seats (`grok`, `deepseek`, ...) cannot take a hand-off: they have no write tools. Use `codex`, `claude` or `gemini`.
+
 ## Where the guest may write, and when to ask the user
 
 | Where | Ask the user first? |

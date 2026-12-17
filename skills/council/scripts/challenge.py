@@ -85,7 +85,7 @@ def context_for(state, target):
     def contribution(item, limit):
         text = public_text(item, limit)
         for provider, replacement in aliases.items():
-            text = re.sub(r"\b" + ALIASES[provider] + r"\b", replacement, text, flags=re.I)
+            text = re.sub(r"\b" + ALIASES.get(provider, re.escape(provider)) + r"\b", replacement, text, flags=re.I)
         row = {"speaker": speakers[item["key"]], "text": excerpt(text, limit)}
         if item.get("phase") in PHASES:
             row["phase"] = PHASES[item["phase"]]

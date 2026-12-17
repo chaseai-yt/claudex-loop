@@ -41,7 +41,7 @@ Use it when the user says "go back and forth with Gemini on this", "push back on
   - the cap is hit: list each open point with both positions. Do not present it as settled;
   - the disagreement is about taste or scope: stop at once and bring it to the user. More rounds between two models do not settle a preference.
 
-If the talk turns into making something ("have it make those now"), add `--write auto` on the next round. The same conversation carries on with what it already knows. That is then a Hand-off: see [hand-off.md](hand-off.md) for where it may write and how you check the result.
+If the talk turns into making something ("have it make those now"), add `--write auto` on the next round. An API seat cannot take it: switch to `codex` or `claude` for the hand-off, with a full brief. The same conversation carries on with what it already knows. That is then a Hand-off: see [hand-off.md](hand-off.md) for where it may write and how you check the result.
 
 ## Review
 

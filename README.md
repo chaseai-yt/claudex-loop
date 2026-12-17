@@ -15,6 +15,8 @@ A blind second opinion, a back and forth, a build it does while yours checks, or
 
 </div>
 
+> **New: API seats.** Besides the Claude, Codex and Gemini CLIs, any model behind an OpenAI-compatible API can review and give second opinions: Grok, DeepSeek, Mistral, Qwen, Kimi, Llama (Groq), Perplexity, anything on OpenRouter, local Ollama models, and the OpenAI, Gemini and Anthropic APIs. See [API seats](#api-seats-grok-deepseek-mistral-and-more).
+
 > **Claudex Loop is now Council.** The old commands still work. Council detects your available tools, picks a reviewer automatically and honors any guest you name.
 
 ## Why another model family
@@ -106,6 +108,35 @@ How hard the folder boundary is depends on the family and the setup, and each se
 
 Every result reports the setup a guest actually had and anything that could act outside its folder.
 
+## API seats: Grok, DeepSeek, Mistral and more
+
+An API seat is a model reached over an OpenAI-compatible `chat/completions` endpoint. It is **read-only**: it takes Ask, Back and forth, Loop plan review and Loop inspection, never a build. It reads your project only through three tools Council runs for it (`list_dir`, `read_file`, `search`), confined to the project folder and any `--read` folder. Files that commonly hold secrets (`.env`, keys, credential stores) are refused, because what it reads goes to that provider.
+
+| Seat | Key variable | | Seat | Key variable |
+|---|---|---|---|---|
+| `grok` | `XAI_API_KEY` | | `perplexity` | `PERPLEXITY_API_KEY` |
+| `deepseek` | `DEEPSEEK_API_KEY` | | `openrouter` | `OPENROUTER_API_KEY` |
+| `mistral` | `MISTRAL_API_KEY` | | `ollama` | none (local) |
+| `qwen` | `DASHSCOPE_API_KEY` | | `openai-api` | `OPENAI_API_KEY` |
+| `kimi` | `MOONSHOT_API_KEY` | | `gemini-api` | `GEMINI_API_KEY` |
+| `groq` | `GROQ_API_KEY` | | `claude-api` | `ANTHROPIC_API_KEY` |
+
+Set the key in the environment your agent starts from, then ask in plain words: "get Grok's take on this plan", "have DeepSeek review the migration". Add your own endpoint, or pin a model, in `~/.council/config.json`:
+
+```json
+{"api_seats": {"grok": {"model": "grok-4.7"},
+               "llama": {"base_url": "https://api.together.xyz/v1", "key_env": "TOGETHER_API_KEY",
+                         "model": "meta-llama/Llama-3.3-70B-Instruct-Turbo", "family": "llama"}}}
+```
+
+```text
+python skills/council/scripts/api_seat.py list            # seats and whether each has a key
+python skills/council/scripts/api_seat.py models grok     # models the endpoint serves
+python skills/council/scripts/ask.py --check --host claude --only grok
+```
+
+Full limits and configuration: [seats/api.md](skills/council/seats/api.md).
+
 ## Install
 
 Install Python **3.10+** and sign in to the command-line tools you want to use. Council supports Claude Code (`claude`), Codex (`codex`) and Gemini through Antigravity (`agy`). One working tool is enough. Two give you an independent model family and three let you invite a third reviewer. Council uses those tools' existing accounts and needs no extra Python packages.
@@ -166,9 +197,9 @@ python skills/council/scripts/runner.py setup --host claude --default-guest gemi
 | `mode` | `full` | `review` starts from an existing plan |
 | `plan` / `PLAN_FILE` | `PLAN.md` | Plan path, carried through every phase |
 | `log` / `LOG_FILE` | `PLAN-REVIEW-LOG.md` | Append-only decision log |
-| `reviewer` | saved default guest | `claude`, `codex` or `gemini`; never the host |
+| `reviewer` | saved default guest | `claude`, `codex`, `gemini` or an API seat; never the host |
 | `builder` | current host | `claude` or `codex` |
-| `inspector` | a family that did not build | `claude`, `codex` or `gemini`; never the builder |
+| `inspector` | a family that did not build | `claude`, `codex`, `gemini` or an API seat; never the builder |
 | `reviewer_model`, `builder_model`, `inspector_model` | each CLI's configuration | Explicit per-role model override |
 | `reviewer_effort`, `builder_effort`, `inspector_effort` | each CLI's configuration | Explicit supported reasoning effort |
 | `rounds` / `MAX_ROUNDS` | `5` | Completed plan-review round cap |
@@ -194,6 +225,7 @@ The free-form runner used by Ask and Back and forth also reports a last-line `VE
 | [`skills/council/levels/`](skills/council/levels/loop.md) | Back and forth, Hand-off, and the Loop |
 | [`skills/council/seats/`](skills/council/seats/gemini.md) | One card per family: limits, what a brief needs, what was verified |
 | [`skills/council/scripts/ask.py`](skills/council/scripts/ask.py) | Free-form runner: one brief to one guest, follow-up rounds, a folder of its own for builds |
+| [`skills/council/scripts/api_seat.py`](skills/council/scripts/api_seat.py) | API seats: presets, read-only tool loop, `list` and `models` commands |
 | [`skills/council/scripts/runner.py`](skills/council/scripts/runner.py) | Plan-bound runner: `review`, `build`, `inspect`, `check`, plus `seats` and `setup` |
 | [`skills/council/references/`](skills/council/references/runtime.md) | Commands, permission boundaries and compatibility for the plan-bound runner |
 | `skills/claudex-loop`, `codex-review`, `codex-build` | Aliases that keep the old commands working |

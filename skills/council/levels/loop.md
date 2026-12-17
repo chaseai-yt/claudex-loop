@@ -38,6 +38,7 @@ The rules behind the table:
 
 - **The reviewer** is the seat the user names, then their saved choice, then the automatic guest from the connection check. If only one family works, disclose that the reviewer is a fresh session from that family.
 - **The builder** is the host unless the user says otherwise. A delegated builder is Claude or Codex; Gemini builds through the [hand-off level](hand-off.md) in a folder of its own, not through the plan-bound runner.
+- **API seats** (`grok`, `deepseek`, `mistral`, ...; see [the API seat card](../seats/api.md)) can be the plan reviewer or the inspector, never the builder. Pass them by name with `--reviewer` or `--inspector`. They read through a confined tool set and cannot run the proof command, so paste the proof output into `--feedback` for an inspection.
 - **The inspector** is never the builder. With three seats it is the one that neither planned nor reviewed when there is one, so the final check is a cold read. Say plainly when it is not cold (for example when the only other family already reviewed the plan).
 - The host remains coordinator even when a guest builds. To swap the planner, start the conversation in the other host.
 
@@ -128,7 +129,7 @@ The first round creates a session. Further rounds use `--resume <previous-succes
 
 Each successful response contains a verdict, evidence-backed findings, actual coverage and limitations. Preserve the entire response and the runner result path in `LOG_FILE`.
 
-- **APPROVED:** no unresolved material defects. Approval is bound to the exact plan path and SHA-256. Present remaining low-priority advice and limitations; zero findings is valid and is not proof of exhaustive correctness.
+- **APPROVED:** no unresolved material defects. (The runner refuses an API seat's APPROVED when it opened no file; `files_read` in `result.json` lists what it read.) Approval is bound to the exact plan path and SHA-256. Present remaining low-priority advice and limitations; zero findings is valid and is not proof of exhaustive correctness.
 - **REVISE:** you arbitrate each finding; the reviewer advises and you decide. Implement warranted plan changes; reject unsupported suggestions with reasons. Taking every finding defeats the check as surely as ignoring them all. When a change replaces a behaviour, search the whole plan for the replaced condition and change or mark every passage that still states the old behaviour, acceptance criteria included. Record dispositions and send the revised plan to the same reviewer. Avoid relitigating resolved points without new evidence.
 - **BLOCKED / failed process / malformed result:** never count this as approval. Explain the actual missing evidence or operational failure. Do not burn remaining rounds on blind retries or switch seats silently. If the reviewing provider is out of quota, tell the user: they can wait, name another seat that is set up, or choose the recorded unreviewed path below.
 
@@ -159,8 +160,10 @@ The host can implement directly with its normal tools. For a different builder, 
 Run the agreed proof checks yourself, read all changed files, and have the result inspected by a seat that did not build it, in a **fresh** `inspect` session:
 
 ```
-python SCRIPTS/runner.py inspect --host <host> --builder <builder> --inspector <inspector> --repo <project> --plan <plan> --base <pre-build commit>
+python SCRIPTS/runner.py inspect --host <host> --builder <builder> --inspector <inspector> --repo <project> --plan <plan> --base <pre-build commit> [--feedback <proof output file>]
 ```
+
+For an API-seat inspector, `--feedback` with the proof output is required: it cannot run anything, and an inspection without the proof is incomplete.
 
 Pass the inspector from the line-up you announced, on the first inspection and on every reinspection, so the seat that runs is the seat you named. If authorship changed since then (for example you took over the build), resolve the roles again first; the inspector must not have written any of the code.
 
