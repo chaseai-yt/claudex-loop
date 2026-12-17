@@ -43,6 +43,10 @@ python RUNNER check --host codex --repo PROJECT --plan docs/implementation.md --
 
 The plan bytes checked against an approval are the same bytes embedded in the work order. A concurrent edit cannot substitute a different plan between that check and prompt preparation. The final on-disk hash check still rejects a result if the plan changed during the run; this does not lock the plan or repository against other writers.
 
+## API seats
+
+`--reviewer`, `--inspector`, `--provider` and `setup --default-guest` also take an API seat (`grok`, `deepseek`, `mistral`, `qwen`, `kimi`, `groq`, `perplexity`, `openrouter`, `ollama`, `openai-api`, `gemini-api`, `claude-api`, or one from `api_seats` in `config.json`). `--builder` refuses them. The runner sends the plan and schema over HTTP, runs a read-only tool loop confined to `--repo` (secret-looking files refused), takes the first JSON object of the reply, drops keys outside the schema, and allows one repair turn in the same conversation before failing. `result.json` records `executable: ["api", <base_url>]`, `observed_models`, `tools_used` and `family`. `--resume` copies the earlier run's `conversation.json` and requires the same session id. Default timeout: 1500 seconds. Details: [the API seat card](../seats/api.md).
+
 ## Review boundaries
 
 - Codex: `exec -s read-only`; resume uses `-c sandbox_mode="read-only"`. The runner supports greenfield/non-git plan review using `--skip-git-repo-check`. It requires successful completion events and validates the final JSON separately. The shell sandbox does not restrict MCP, plugin or app side effects, so every Codex run passes `--disable apps --disable plugins --disable hooks -c notify=[]` and `--ignore-rules` (a saved always-allow command rule would run outside the sandbox), and reviews, inspections and (unless the user saved `build_connectors` on) builds also switch off each enabled server that `codex mcp list --json` reports (recorded as `disabled_mcp_servers`). The run fails closed if that listing cannot be read. The rest of the user configuration (model, effort, Windows sandbox) still applies.

@@ -4,7 +4,10 @@
     python ask.py <seat> --brief brief.md [options]      first round (starts a conversation)
     python ask.py --run-dir <folder> --brief next.md     next round (same conversation)
 
-Seats: codex (OpenAI Codex CLI), gemini (Antigravity CLI, `agy`), claude (Claude Code CLI).
+Seats: codex (OpenAI Codex CLI), gemini (Antigravity CLI, `agy`), claude (Claude Code CLI), and any
+API seat (grok, deepseek, mistral, qwen, kimi, groq, perplexity, openrouter, ollama, openai-api,
+gemini-api, claude-api, or one of your own in ~/.council/config.json). API seats are read-only: they
+answer opinions and reviews with a confined read-only file tool set, and never write (api_seat.py).
 With --host and no seat, the default guest saved by `runner.py setup` is used.
 
 This is the free-form runner: a question, a back and forth, a hand-off into a folder of the
@@ -61,6 +64,7 @@ WINDOWS = os.name == "nt"
 # saved choices and the Codex MCP listing. Reusing it keeps the two scripts from drifting apart.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import runner as plan_runner  # noqa: E402
+import api_seat  # noqa: E402
 
 
 class Fail(Exception):
@@ -99,6 +103,58 @@ def guest_setup(a):
 
 def own_setup(a):
     return guest_setup(a) == "own"
+
+
+def canon(name):
+    """A seat name or alias, made canonical; None when nothing matches."""
+    if not name:
+        return None
+    low = name.lower()
+    return ALIASES.get(low) or api_seat.aliases(CONFIG).get(low)
+
+
+def is_api(seat):
+    return plan_runner.is_api(seat, CONFIG)
+
+
+def api_round(a, meta, n, files):
+    """One round with an API seat: a read-only tool loop, the conversation kept in the run folder."""
+    if a.write:
+        raise Fail(f"{meta['seat']} is an API seat and can only read: it gives opinions and reviews, never builds. "
+                   "Use a CLI seat (codex, claude, gemini) for a write round.")
+    conv = Path(meta["run_dir"]) / "conversation.json"
+    roots = list(dict.fromkeys([meta["cwd"]] + meta.get("read_dirs", [])))
+    brief = files["brief"].read_text(encoding="utf-8", errors="replace")
+    model = a.model or meta.get("model")
+    began = time.time()
+    try:
+        r = api_seat.run_round(meta["seat"], brief, conv, roots=roots, cwd=meta["cwd"], model=model,
+                               effort=a.effort or meta.get("effort"), timeout=a.timeout, config=CONFIG,
+                               attach=a.attach, events_path=files["events"])
+    except api_seat.ApiError as e:
+        # Keep any text the guest did write as a partial answer (the failed conversation is kept too).
+        failed = sorted(Path(meta["run_dir"]).glob("conversation-failed-*.json"))
+        if failed:
+            try:
+                msgs = json.loads(failed[-1].read_text(encoding="utf-8")).get("messages") or []
+                text = "\n\n".join(m["content"] for m in msgs[-6:] if m.get("role") == "assistant" and m.get("content"))
+                if text.strip():
+                    files["answer"].write_text(text, encoding="utf-8")
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+            e = api_seat.ApiError(f"{e} (failed conversation: {failed[-1]})")
+        return {"code": 1, "problem": str(e), "seconds": time.time() - began, "session_id": None, "model": model,
+                "requested_model": model, "model_source": "requested"}
+    files["answer"].write_text(r["answer"], encoding="utf-8")
+    fam = api_seat.family(meta["seat"], r.get("model"), CONFIG)
+    meta["family"] = fam
+    return {"code": 0, "problem": None, "seconds": r["seconds"], "session_id": r["session_id"],
+            "model": r["model"], "requested_model": r["requested_model"], "model_source": "reported by the API",
+            "usage": r.get("usage"), "tools_used": r.get("tools_used") or {}, "warning": r.get("warning"),
+            "files_read": r.get("files_read"), "redactions": r.get("redactions"), "retries": r.get("retries"),
+            "provider": f"{r.get('label')} ({r.get('provider_host')})",
+            "note": ("read-only API seat: tools list_dir, read_file and search inside "
+                     + ", ".join(roots) + "; secret-looking files refused")}
 
 
 def seat_command(seat):
@@ -692,13 +748,14 @@ def work(a):
         if not Path(d).is_dir():
             raise Fail(f"--read is not a folder: {d}")
     defaults = CONFIG.get("models") if isinstance(CONFIG.get("models"), dict) else {}
-    if a.seat and a.seat.lower() not in ALIASES:
-        raise Fail(f"unknown seat '{a.seat}'; name one of: codex, gemini, claude")
+    if a.seat and not canon(a.seat):
+        raise Fail(f"unknown seat '{a.seat}'; name one of: codex, gemini, claude, "
+                   + ", ".join(api_seat.seats(CONFIG)))
     if a.own and a.locked:
         raise Fail("--own and --locked are opposites; pass one")
     # A named or verified guest wins. A direct first Ask can discover a guest
     # from local sign-in checks without calling every model or changing preferences.
-    seat_asked = ALIASES.get((a.seat or "").lower()) or plan_runner.saved_guest(CONFIG, a.host)
+    seat_asked = canon(a.seat) or plan_runner.saved_guest(CONFIG, a.host)
     choices = CONFIG.get("default_guest")
     pinned = isinstance(choices, dict) and a.host in choices
     if (not seat_asked and a.host and not pinned and not CONFIG.get("checked") and not a.standalone
@@ -732,10 +789,11 @@ def work(a):
         meta_path = run_dir / "meta.json"
         if meta_path.is_file():
             meta = load_json(meta_path)
-            if not isinstance(meta, dict) or meta.get("seat") not in ROUND or not isinstance(meta.get("rounds"), list):
+            if (not isinstance(meta, dict) or not (meta.get("seat") in ROUND or is_api(meta.get("seat")))
+                    or not isinstance(meta.get("rounds"), list)):
                 raise Fail(f"{meta_path} is not a readable run record; start a new run folder")
             seat = meta["seat"]
-            if a.seat and ALIASES.get(a.seat.lower()) != seat:
+            if a.seat and canon(a.seat) != seat:
                 raise Fail(f"{run_dir} belongs to seat '{seat}', not '{a.seat}'. Use a new run folder for a different agent.")
             if not meta.get("session_id"):
                 raise Fail(f"{run_dir} has no conversation to continue (its earlier round failed, returned no "
@@ -753,6 +811,9 @@ def work(a):
             cwd = Path(a.cwd or os.getcwd())
             if not cwd.is_dir():
                 raise Fail(f"--cwd is not a folder: {cwd}")
+            if is_api(seat) and a.write:
+                raise Fail(f"{seat} is an API seat and can only read: it gives opinions and reviews, never builds. "
+                           "Use a CLI seat (codex, claude, gemini) for a write round.")
             d = defaults.get(seat) if isinstance(defaults.get(seat), dict) else {}
             meta = {"seat": seat, "host": a.host, "run_dir": str(run_dir), "cwd": fwd(cwd),
                     "read_dirs": [fwd(x) for x in a.read], "write_dirs": [], "session_id": None,
@@ -760,10 +821,14 @@ def work(a):
         meta.setdefault("write_dirs", [])
         a.earlier_setup = meta.get("write_setup")
 
-        unknown = [x for x in a.allow if x not in ALLOW[seat]]
+        if is_api(seat) and a.write:
+            raise Fail(f"{seat} is an API seat and can only read; it cannot take a write round.")
+        if a.attach and not is_api(seat):
+            raise Fail("--attach is for API seats; CLI seats open files by path themselves")
+        unknown = [x for x in a.allow if x not in ALLOW.get(seat, set())]
         if unknown:
             raise Fail(f"--allow {', '.join(unknown)} is not available for the {seat} seat "
-                       f"(it accepts: {', '.join(sorted(ALLOW[seat])) or 'nothing'})")
+                       f"(it accepts: {', '.join(sorted(ALLOW.get(seat, set()))) or 'nothing'})")
         if (a.locked or a.own) and not a.write:
             raise Fail("--locked and --own only apply to a write round; a read round is always locked down")
         # COUNCIL-01: nothing that widens a round goes with --locked.
@@ -834,7 +899,7 @@ def work(a):
             meta["room"] = None
         write_meta(meta_path, meta)        # folders are on record before the guest starts, whatever happens next
         try:
-            r = ROUND[seat](a, meta, n, files)
+            r = (api_round if is_api(seat) else ROUND[seat])(a, meta, n, files)
         except Fail:
             if not meta["rounds"]:         # refused before any guest ran: leave the folder reusable
                 for leftover in (meta_path, files["brief"]):
@@ -852,7 +917,7 @@ def work(a):
         if error and "NOT be confirmed killed" in error:
             keep_lock = True            # block the next round until someone has checked for a leftover process
         if not error and r.get("code") != 0:
-            error = f"{EXE[seat]} exited with code {r.get('code')}"
+            error = f"{EXE.get(seat, seat)} exited with code {r.get('code')}"
         if not error and not has_answer:
             error = "the guest returned no answer"
         if error:
@@ -893,7 +958,9 @@ def work(a):
                  "allow": a.allow, "ok": ok, "error": error, "warning": warning,
                  "seconds": round(r.get("seconds") or 0, 1),
                  "model": r.get("model"), "model_source": r.get("model_source"), "usage": r.get("usage"),
-                 "tools_used": r.get("tools_used"), "note": r.get("note"), "verdict": verdict,
+                 "tools_used": r.get("tools_used"), "files_read": r.get("files_read"),
+                 "redactions": r.get("redactions"), "retries": r.get("retries"), "provider": r.get("provider"),
+                 "note": r.get("note"), "verdict": verdict,
                  "answer": str(files["answer"]) if has_answer else None}
         meta["rounds"].append(entry)
         write_meta(meta_path, meta)
@@ -907,7 +974,8 @@ def work(a):
 
     return {"ok": ok, "seat": seat, "round": n, "run_dir": str(run_dir),
             # True when the guest is the host's own family: a second look, not an outside view.
-            "same_family": bool(meta.get("host")) and meta.get("host") == seat,
+            "same_family": bool(meta.get("host")) and meta.get("host") == (meta.get("family") or api_seat.family(seat, config=CONFIG)),
+            "kind": "api" if is_api(seat) else "cli",
             "answer": entry["answer"] if ok else None,
             "partial_answer": entry["answer"] if (not ok and has_answer) else None,
             "verdict": verdict, "can_continue": bool(meta.get("session_id")) and not keep_lock,
@@ -917,6 +985,9 @@ def work(a):
                                     + (["own-setup"] if own_setup(a) else [])) or None,
             "guest_setup": guest_setup(a),
             "seconds": entry["seconds"], "usage": entry["usage"],
+            "tools_used": entry.get("tools_used"), "files_read": entry.get("files_read"),
+            "redactions": entry.get("redactions"), "retries": entry.get("retries"),
+            "provider": entry.get("provider"),
             "note": entry["note"], "warning": warning, "error": error,
             "room": meta["room"], "user_notes": None if a.standalone else (take_notes(meta["room"]) or None)}
 
@@ -950,7 +1021,9 @@ def check(a, parse):
             found[seat] = {"works": False, "error": f"{type(e).__name__}: {e}"}
 
     threads = [threading.Thread(target=one, args=(seat,)) for seat, info in before.items()
-               if info["installed"] and info["signed_in"] is not False]
+               if info["installed"] and info["signed_in"] is not False
+               and (seat in a.only if a.only else
+                    info.get("kind") != "api" or api_seat.opted_in(seat, CONFIG))]
     for t in threads:
         t.start()
     for t in threads:
@@ -961,6 +1034,8 @@ def check(a, parse):
     # the automatic choice just because it answered on an earlier installation.
     checked = {}
     when = datetime.now().isoformat(timespec="seconds")
+    if a.only:      # a partial check keeps the other seats' earlier results
+        checked = {k: v for k, v in (config.get("checked") or {}).items() if k not in found}
     for seat, result in found.items():
         checked[seat] = {"works": result["works"], "when": when,
                          "error": (result.get("error") or "")[:300] or None}
@@ -969,17 +1044,17 @@ def check(a, parse):
 
     report = plan_runner.seats_report(a.host)
     summary = []
-    for seat in plan_runner.PROVIDERS:
+    for seat in report["seats"]:
         info, result = report["seats"][seat], found.get(seat)
         if not info["installed"]:
             line = "not installed"
         elif info["signed_in"] is False:
-            line = "installed but not signed in"
+            line = "installed but not signed in" if info.get("kind") != "api" else "no API key"
         elif result and result["works"]:
             line = "working" + (f" ({result['model']})" if result.get("model") else "")
         else:
             line = "installed and signed in, but the test call failed: " + ((result or {}).get("error") or "no answer")[:200]
-        summary.append(f"{NAMES[seat]}: {line}")
+        summary.append(f"{NAMES.get(seat) or info.get('label') or seat}: {line}")
     if report.get("same_family_fallback"):
         summary.append(f"Only {NAMES[a.host]} works, so a second opinion would come from a fresh copy of it, "
                        "started with none of this conversation. It is a second look, not an outside view.")
@@ -989,7 +1064,9 @@ def check(a, parse):
 def main(argv=None):
     global CONFIG
     ap = argparse.ArgumentParser(description="Send one brief to one outside agent (codex, gemini, claude).")
-    ap.add_argument("seat", nargs="?", help="codex | gemini | claude (or an alias). Leave out when continuing a run folder.")
+    ap.add_argument("seat", nargs="?", help="codex | gemini | claude, an API seat (grok, deepseek, mistral, qwen, kimi, "
+                                            "groq, perplexity, openrouter, ollama, openai-api, gemini-api, claude-api, "
+                                            "or your own), or an alias. Leave out when continuing a run folder.")
     ap.add_argument("--brief", help="file holding the whole message for this round")
     ap.add_argument("--room", help="name of the task this conversation belongs to. Conversations with the same room "
                                    "show as one chat in the live viewer (watch.py). Default: a room of its own.")
@@ -1022,6 +1099,11 @@ def main(argv=None):
     ap.add_argument("--model")
     ap.add_argument("--effort")
     ap.add_argument("--image", action="append", help="image to attach (codex only)")
+    ap.add_argument("--attach", action="append", default=[],
+                    help="API seats only: a text file inside the readable folders to paste into the brief "
+                         "(for endpoints without tool support, such as perplexity). Repeatable.")
+    ap.add_argument("--only", type=lambda v: [x.strip() for x in v.split(",") if x.strip()],
+                    help="--check only these seats (comma-separated), keeping the others' earlier results")
     ap.add_argument("--timeout", type=int, help="seconds before the round is killed (default 1500; 180 for --check)")
     a = ap.parse_args(argv)
     CONFIG = load_config()

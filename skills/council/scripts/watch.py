@@ -161,6 +161,14 @@ def parse_events(path, seat):
                 continue
             if not isinstance(event, dict):
                 continue
+            if event.get("api"):        # an API seat (api_seat.py): its own small event lines
+                if event.get("type") == "tool":
+                    kind = {"read_file": "read", "list_dir": "read", "search": "tool"}.get(event.get("name"), "tool")
+                    put(("a", len(order)), kind=kind, text=str(event.get("target") or event.get("name"))[:240],
+                        state="ok" if event.get("ok") else "no", tool=event.get("name"))
+                elif event.get("type") == "answer" and event.get("text"):
+                    put(("a", len(order)), kind="say", text=event["text"][:1200], state="ok")
+                continue
             if seat == "gemini":
                 if event.get("event") == "init":
                     model = (event.get("init") or {}).get("model")
